@@ -1,0 +1,2525 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Pizarra Táctica" />
+  <title>Pizarra Táctica — Fútbol & Futsal</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Crect x='10' y='8' width='44' height='48' rx='4' fill='%23166534' stroke='%23ffffff' stroke-width='2.5'/%3E%3Cline x1='10' y1='32' x2='54' y2='32' stroke='%23ffffff' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='7' fill='none' stroke='%23ffffff' stroke-width='2'/%3E%3Ccircle cx='24' cy='22' r='4.5' fill='%23ef4444' stroke='%23fff' stroke-width='1.5'/%3E%3Ccircle cx='40' cy='42' r='4.5' fill='%233b82f6' stroke='%23fff' stroke-width='1.5'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --token-size: 26px;
+      --ball-size: 20px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #0b1120;
+      color: #f8fafc;
+      overscroll-behavior: none;
+    }
+
+    #board-stage {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .token {
+      position: absolute;
+      width: var(--token-size);
+      height: var(--token-size);
+      margin-left: calc(var(--token-size) / -2);
+      margin-top: calc(var(--token-size) / -2);
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: calc(var(--token-size) * 0.44);
+      line-height: 1;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+      z-index: 20;
+      will-change: left, top, transform;
+    }
+
+    .token:active,
+    .token.dragging {
+      cursor: grabbing;
+      transform: scale(1.22);
+      z-index: 40;
+      box-shadow: 0 10px 22px rgba(0, 0, 0, 0.55);
+    }
+
+    .token-red {
+      background: radial-gradient(circle at 32% 28%, #f87171, #dc2626 70%, #991b1b);
+      color: #ffffff;
+      border: 2px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    .token-blue {
+      background: radial-gradient(circle at 32% 28%, #60a5fa, #2563eb 70%, #1e40af);
+      color: #ffffff;
+      border: 2px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    .token-ball {
+      width: var(--ball-size);
+      height: var(--ball-size);
+      margin-left: calc(var(--ball-size) / -2);
+      margin-top: calc(var(--ball-size) / -2);
+      background: transparent;
+      border: none;
+      box-shadow: 0 3px 7px rgba(0, 0, 0, 0.5);
+      z-index: 30;
+    }
+
+    .token-label-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      pointer-events: none;
+    }
+    .token-role {
+      font-size: calc(var(--token-size) * 0.27);
+      font-weight: 700;
+      opacity: 0.92;
+      letter-spacing: -0.02em;
+    }
+    .token-num {
+      font-size: calc(var(--token-size) * 0.42);
+      font-weight: 800;
+    }
+    .token-name-tag {
+      position: absolute;
+      top: calc(100% + 2px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.86);
+      color: #f8fafc;
+      font-size: 9px;
+      font-weight: 600;
+      padding: 1px 4px;
+      border-radius: 4px;
+      white-space: nowrap;
+      pointer-events: none;
+      border: 1px solid rgba(255,255,255,0.16);
+    }
+    .token-cone {
+      width: calc(var(--token-size) * 0.78);
+      height: calc(var(--token-size) * 0.78);
+      margin-left: calc(var(--token-size) * -0.39);
+      margin-top: calc(var(--token-size) * -0.39);
+      background: transparent;
+      border: none;
+      z-index: 18;
+    }
+    .token-zone {
+      width: calc(var(--token-size) * 2.5);
+      height: calc(var(--token-size) * 1.8);
+      margin-left: calc(var(--token-size) * -1.25);
+      margin-top: calc(var(--token-size) * -0.9);
+      border-radius: 10px;
+      background: rgba(250, 204, 21, 0.24);
+      border: 2px dashed rgba(250, 204, 21, 0.85);
+      z-index: 10;
+    }
+    .token-ball svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .recording-dot {
+      animation: pulse-dot 1.1s ease-in-out infinite;
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.82); }
+    }
+
+    /* Custom range slider for playback */
+    input[type="range"].scrubber {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(148, 163, 184, 0.25);
+      height: 6px;
+      border-radius: 9999px;
+      outline: none;
+    }
+
+    input[type="range"].scrubber::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #38bdf8;
+      border: 2px solid #ffffff;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="h-[100dvh] overflow-hidden flex flex-col items-center bg-[#0b1120] text-slate-100">
+  <div id="app-shell" class="w-full max-w-md h-full flex flex-col px-2.5 py-1.5 gap-1.5 transition-all">
+
+    <!-- Header (outside pitch) -->
+    <header class="flex items-center justify-between gap-2 bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-7 h-7 rounded-lg bg-emerald-600/20 border border-emerald-500/40 flex items-center justify-center shrink-0">
+          <svg class="w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="2" width="18" height="20" rx="2" />
+            <line x1="3" y1="12" x2="21" y2="12" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        </div>
+        <div class="truncate">
+          <h1 class="text-sm font-bold tracking-tight text-white leading-tight truncate">Pizarra Táctica</h1>
+          <p id="mode-subtitle" class="text-[11px] text-slate-400 leading-tight truncate">Modo libre</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-saved-plays" type="button" class="flex items-center gap-1.5 bg-sky-600 hover:bg-sky-500 active:bg-sky-700 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg transition-colors">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+          </svg>
+          <span>Jugadas</span>
+          <span id="saved-count-badge" class="bg-sky-900/80 text-sky-100 text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span>
+        </button>
+
+        <button id="btn-formations" type="button" title="Formaciones rápidas" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-violet-400 border border-slate-700 transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="5" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="8" cy="19" r="2"/><circle cx="16" cy="19" r="2"/>
+          </svg>
+        </button>
+
+        <button id="btn-training" type="button" title="Conos y zonas de entrenamiento" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-orange-400 border border-slate-700 transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 3 6 19h12L12 3z"/><path d="M4 19h16"/>
+          </svg>
+        </button>
+
+        <button id="btn-crest" type="button" title="Escudo en la cancha" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700 transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          </svg>
+        </button>
+
+        <button id="btn-reset-tokens" type="button" title="Ordenar fichas en el banco" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+        </button>
+
+        <button id="btn-android-info" type="button" title="Instalar en Android" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 3v12" />
+            <path d="m8 11 4 4 4-4" />
+            <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Pitch & View Selectors (outside pitch) -->
+    <div id="pitch-controls" class="grid grid-cols-2 gap-2">
+      <div class="flex bg-slate-900 border border-slate-800 rounded-lg p-0.5" role="group" aria-label="Tipo de cancha">
+        <button id="btn-sport-futbol" type="button" class="flex-1 text-xs font-semibold py-1.5 rounded-md transition-colors bg-emerald-600 text-white">Fútbol</button>
+        <button id="btn-sport-futsal" type="button" class="flex-1 text-xs font-semibold py-1.5 rounded-md transition-colors text-slate-400 hover:text-white">Futsal</button>
+      </div>
+      <div class="flex bg-slate-900 border border-slate-800 rounded-lg p-0.5" role="group" aria-label="Vista de cancha">
+        <button id="btn-view-full" type="button" class="flex-1 text-xs font-semibold py-1.5 rounded-md transition-colors bg-slate-700 text-white">Completa</button>
+        <button id="btn-view-half" type="button" class="flex-1 text-xs font-semibold py-1.5 rounded-md transition-colors text-slate-400 hover:text-white">Media</button>
+      </div>
+    </div>
+
+    <!-- Main Board Stage (Top Bench + Vertical Pitch + Bottom Bench) -->
+    <main id="board-wrapper" class="flex-1 flex items-center justify-center min-h-0 w-full overflow-hidden">
+      <div id="board-stage" class="relative bg-slate-900/95 border border-slate-800 rounded-2xl p-1.5 shadow-2xl flex flex-col justify-between">
+        <!-- Bench 1 (Red 11) -->
+        <div id="bench-red" class="h-[8.5%] w-full rounded-t-xl bg-slate-950/70 border border-red-500/20"></div>
+
+        <!-- Pitch Container -->
+        <div id="pitch-container" class="relative w-full h-[80.5%] my-1 rounded-xl overflow-hidden shadow-inner border border-slate-700/60">
+          <svg id="pitch-svg" class="w-full h-full block" preserveAspectRatio="none"></svg>
+          <img id="pitch-crest-img" alt="Escudo del equipo" class="hidden absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none select-none object-contain" style="opacity: 0.24; width: 34%; max-height: 34%; z-index: 5;" />
+        </div>
+
+        <!-- Bench 2 (Blue 11 + Ball) -->
+        <div id="bench-blue" class="h-[8.5%] w-full rounded-b-xl bg-slate-950/70 border border-blue-500/20"></div>
+
+        <!-- Playback Step Note Subtitle -->
+        <div id="playback-note-banner" class="hidden absolute bottom-[10.5%] left-1/2 -translate-x-1/2 z-30 max-w-[88%] bg-slate-950/88 border border-sky-500/40 text-sky-100 text-[11px] font-semibold px-3 py-1 rounded-full text-center pointer-events-none truncate shadow-lg"></div>
+
+        <!-- Recording floating pill (top-right inside pitch corner, non-blocking) -->
+        <div id="recording-badge" class="hidden absolute top-[10.5%] right-2.5 z-10 items-center gap-1.5 text-[10px] font-bold text-red-200 bg-red-950/85 border border-red-500/50 px-2 py-0.5 rounded-full pointer-events-none">
+          <span class="w-1.5 h-1.5 rounded-full bg-red-500 recording-dot"></span>
+          <span id="recording-step-text">Pos. 1</span>
+        </div>
+
+        <!-- Draggable Tokens Layer (covers benches + pitch seamlessly) -->
+        <div id="tokens-layer" class="absolute inset-0 pointer-events-none"></div>
+      </div>
+    </main>
+
+    <!-- Bottom Controls: Recording / Playback -->
+    <footer class="bg-slate-900/95 border border-slate-800 rounded-xl p-2.5">
+      <!-- Recording Step Note Input (visible only while recording) -->
+      <div id="recording-note-row" class="hidden mb-2">
+        <input id="input-step-note" type="text" maxlength="60" placeholder="Nota táctica para este paso (opcional)..." class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none" />
+      </div>
+
+      <!-- Free & Recording Controls -->
+      <div id="controls-editor" class="flex items-center gap-2">
+        <button id="btn-record-toggle" type="button" class="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs sm:text-sm font-bold py-2.5 px-3 rounded-xl transition-colors shadow-sm">
+          <span id="record-btn-dot" class="w-2.5 h-2.5 rounded-full bg-white/90"></span>
+          <span id="record-btn-label">Iniciar grabación</span>
+        </button>
+
+        <button id="btn-save-position" type="button" disabled class="flex-1 flex items-center justify-center gap-1.5 bg-amber-500 hover:bg-amber-400 active:bg-amber-600 disabled:bg-slate-800 disabled:text-slate-500 disabled:border disabled:border-slate-700 text-slate-950 text-xs sm:text-sm font-bold py-2.5 px-3 rounded-xl transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          <span>Guardar posición</span>
+        </button>
+
+        <button id="btn-cancel-recording" type="button" title="Cancelar grabación" class="hidden p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+        </div>
+      </div>
+
+      <!-- Playback Controls -->
+      <div id="controls-playback" class="hidden flex-col gap-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p id="playback-title" class="text-xs font-bold text-white truncate">Jugada</p>
+            <p id="playback-step-label" class="text-[11px] text-sky-400 font-semibold">Paso 1 de 1</p>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button data-speed="0.5" type="button" class="speed-btn px-2 py-1 rounded-md text-[11px] font-bold bg-slate-800 text-slate-400">0.5x</button>
+            <button data-speed="1" type="button" class="speed-btn px-2 py-1 rounded-md text-[11px] font-bold bg-sky-600 text-white">1x</button>
+            <button data-speed="1.5" type="button" class="speed-btn px-2 py-1 rounded-md text-[11px] font-bold bg-slate-800 text-slate-400">1.5x</button>
+            <button data-speed="2" type="button" class="speed-btn px-2 py-1 rounded-md text-[11px] font-bold bg-slate-800 text-slate-400">2x</button>
+          </div>
+        </div>
+
+        <input id="playback-scrubber" type="range" min="0" max="100" value="0" step="0.1" class="scrubber w-full" />
+
+        <div class="flex items-center gap-1.5">
+          <button id="btn-play-restart" type="button" title="Reiniciar" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polygon points="19 20 9 12 19 4 19 20"></polygon>
+              <line x1="5" y1="19" x2="5" y2="5"></line>
+            </svg>
+          </button>
+
+          <button id="btn-play-prev" type="button" title="Paso anterior" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+          </button>
+
+          <button id="btn-play-pause" type="button" class="flex-1 flex items-center justify-center gap-1.5 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold py-2 px-3 rounded-xl transition-colors">
+            <svg id="play-icon" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+              <polygon points="6 4 20 12 6 20 6 4"></polygon>
+            </svg>
+            <svg id="pause-icon" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="currentColor">
+              <rect x="6" y="4" width="4" height="16"></rect>
+              <rect x="14" y="4" width="4" height="16"></rect>
+            </svg>
+            <span id="play-pause-label">Reproducir</span>
+          </button>
+
+          <button id="btn-play-next" type="button" title="Paso siguiente" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </button>
+
+          <button id="btn-export-playback" type="button" title="Exportar o compartir video" class="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white" aria-label="Exportar video">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
+              <polyline points="16 6 12 2 8 6"/>
+              <line x1="12" y1="2" x2="12" y2="15"/>
+            </svg>
+          </button>
+
+          <button id="btn-exit-playback" type="button" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-semibold">
+            Salir
+          </button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Modal: Save Play Name -->
+  <div id="modal-save-play" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-2xl p-4 shadow-2xl">
+      <h2 class="text-base font-bold text-white">Guardar jugada</h2>
+      <p id="save-play-meta" class="text-xs text-slate-400 mt-0.5 mb-3">Fútbol · Cancha completa · 2 posiciones</p>
+      <label for="input-play-name" class="block text-xs font-semibold text-slate-300 mb-1">Nombre de la jugada</label>
+      <input id="input-play-name" type="text" maxlength="50" placeholder="Ej: Salida de presión 3-1" class="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 rounded-xl px-3 py-2.5 text-sm text-white outline-none" />
+      <p id="save-name-error" class="hidden text-xs text-red-400 mt-1.5">Ingresá un nombre para guardar la jugada.</p>
+      <div class="flex items-center justify-end gap-2 mt-4">
+        <button id="btn-modal-save-cancel" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300">Seguir grabando</button>
+        <button id="btn-modal-save-confirm" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Saved Plays List -->
+  <div id="modal-plays-list" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full max-w-md max-h-[82vh] bg-slate-900 border-t sm:border border-slate-700 rounded-t-2xl sm:rounded-2xl flex flex-col shadow-2xl">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800">
+        <div>
+          <h2 class="text-base font-bold text-white">Jugadas grabadas</h2>
+          <p class="text-xs text-slate-400">Tocá una jugada para ver los movimientos</p>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
+          <button id="btn-import-json" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 text-[11px] font-bold">Importar .json</button>
+          <button id="btn-close-plays-list" type="button" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+        </div>
+      </div>
+      <div id="plays-list-container" class="flex-1 overflow-y-auto p-3 space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Rename Play -->
+  <div id="modal-rename-play" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-2xl p-4 shadow-2xl">
+      <h2 class="text-base font-bold text-white mb-2">Renombrar jugada</h2>
+      <input id="input-rename-play" type="text" maxlength="50" class="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 rounded-xl px-3 py-2.5 text-sm text-white outline-none" />
+      <div class="flex items-center justify-end gap-2 mt-4">
+        <button id="btn-rename-cancel" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300">Cancelar</button>
+        <button id="btn-rename-confirm" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white">Actualizar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Android Install Info -->
+  <div id="modal-android-info" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-2xl p-4 shadow-2xl">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-base font-bold text-white">Instalar en Android</h2>
+        <button id="btn-close-android-info" type="button" class="p-1 rounded-lg bg-slate-800 text-slate-300">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+        </div>
+      </div>
+      <ol class="text-xs text-slate-300 space-y-2 list-decimal list-inside leading-relaxed">
+        <li>Abrí esta web app en <strong>Google Chrome</strong> desde tu celular Android (alojándola en cualquier hosting HTTPS gratuito como GitHub Pages, Netlify o Vercel).</li>
+        <li>Tocá el menú de los <strong>3 puntos</strong> arriba a la derecha en Chrome.</li>
+        <li>Elegí <strong>"Agregar a la pantalla principal"</strong> o <strong>"Instalar aplicación"</strong> para usarla en pantalla completa como app móvil.</li>
+      </ol>
+      <p class="text-[11px] text-slate-400 mt-3">Tus jugadas grabadas se guardan localmente en el dispositivo.</p>
+    </div>
+  </div>
+
+  <!-- Modal: Team Crest -->
+  <div id="modal-crest" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-2xl p-4 shadow-2xl">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-base font-bold text-white">Escudo en la cancha</h2>
+        <button id="btn-close-crest" type="button" class="p-1 rounded-lg bg-slate-800 text-slate-300">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+        </div>
+      </div>
+      <p class="text-xs text-slate-400 mb-3">Subí una imagen (PNG con fondo transparente queda ideal). Se muestra semitransparente en el centro sin tapar las fichas.</p>
+      <div id="crest-preview-box" class="hidden mb-3 flex items-center justify-center bg-slate-950 border border-slate-800 rounded-xl p-3">
+        <img id="crest-preview-img" alt="Vista previa del escudo" class="h-16 w-16 object-contain" />
+      </div>
+      <input id="input-crest-file" type="file" accept="image/*" class="hidden" />
+      <div class="flex items-center gap-2">
+        <button id="btn-upload-crest" type="button" class="flex-1 py-2.5 px-3 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition-colors">Elegir imagen</button>
+        <button id="btn-remove-crest" type="button" class="hidden py-2.5 px-3 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-red-600/80 text-slate-200 transition-colors">Quitar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Export Video -->
+  <div id="modal-export-video" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-2xl p-4 shadow-2xl">
+      <div class="flex items-center justify-between mb-2">
+        <h2 id="export-video-title" class="text-base font-bold text-white truncate">Exportar jugada</h2>
+        <button id="btn-close-export-video" type="button" class="p-1 rounded-lg bg-slate-800 text-slate-300">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+        </div>
+      </div>
+
+      <div id="export-progress-box" class="py-4">
+        <p id="export-status-text" class="text-xs text-slate-300 mb-2">Generando video de la jugada...</p>
+        <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+          <div id="export-progress-bar" class="h-full bg-emerald-500 transition-all duration-100" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <div id="export-ready-box" class="hidden space-y-3">
+        <video id="export-video-preview" controls playsinline class="w-full max-h-64 rounded-xl bg-black border border-slate-800"></video>
+        <p id="export-format-note" class="text-[11px] text-slate-400"></p>
+        <div class="flex items-center gap-2">
+          <button id="btn-share-whatsapp" type="button" class="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+            </svg>
+            <span>Compartir / WhatsApp</span>
+          </button>
+          <button id="btn-download-video" type="button" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white transition-colors">
+            Descargar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Edit Token -->
+  <div id="modal-edit-token" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full max-w-sm bg-slate-900 border-t sm:border border-slate-700 rounded-t-2xl sm:rounded-2xl p-4 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-white">Editar ficha</h2>
+        <button id="btn-close-edit-token" type="button" class="p-1 rounded-lg bg-slate-800 text-slate-300">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label for="input-token-num" class="block text-[11px] font-semibold text-slate-400 mb-1">Número</label>
+          <input id="input-token-num" type="text" maxlength="3" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white outline-none" />
+        </div>
+        <div>
+          <label for="input-token-role" class="block text-[11px] font-semibold text-slate-400 mb-1">Puesto / Rol</label>
+          <input id="input-token-role" type="text" maxlength="4" placeholder="Ej: PIV" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white uppercase outline-none" />
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-1">
+        <button type="button" data-role-chip="ARQ" class="role-chip px-2 py-1 rounded-md text-[10px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-300">ARQ</button>
+        <button type="button" data-role-chip="CI" class="role-chip px-2 py-1 rounded-md text-[10px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-300">CI</button>
+        <button type="button" data-role-chip="ALA" class="role-chip px-2 py-1 rounded-md text-[10px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-300">ALA</button>
+        <button type="button" data-role-chip="PIV" class="role-chip px-2 py-1 rounded-md text-[10px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-300">PIV</button>
+        <button type="button" data-role-chip="DEF" class="role-chip px-2 py-1 rounded-md text-[10px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-300">DEF</button>
+        <button type="button" data-role-chip="MED" class="role-chip px-2 py-1 rounded-md text-[10px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-300">MED</button>
+        <button type="button" data-role-chip="DEL" class="role-chip px-2 py-1 rounded-md text-[10px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-300">DEL</button>
+      </div>
+      <div>
+        <label for="input-token-name" class="block text-[11px] font-semibold text-slate-400 mb-1">Nombre corto (opcional)</label>
+        <input id="input-token-name" type="text" maxlength="12" placeholder="Ej: Leo" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white outline-none" />
+      </div>
+      <div>
+        <span class="block text-[11px] font-semibold text-slate-400 mb-1.5">Color de camiseta</span>
+        <div id="token-color-swatches" class="flex items-center gap-2 flex-wrap">
+          <button type="button" data-color="#dc2626" class="color-swatch w-7 h-7 rounded-full border-2 border-white" style="background:#dc2626" aria-label="Rojo"></button>
+          <button type="button" data-color="#2563eb" class="color-swatch w-7 h-7 rounded-full border-2 border-white/40" style="background:#2563eb" aria-label="Azul"></button>
+          <button type="button" data-color="#eab308" class="color-swatch w-7 h-7 rounded-full border-2 border-white/40" style="background:#eab308" aria-label="Amarillo"></button>
+          <button type="button" data-color="#16a34a" class="color-swatch w-7 h-7 rounded-full border-2 border-white/40" style="background:#16a34a" aria-label="Verde"></button>
+          <button type="button" data-color="#f8fafc" class="color-swatch w-7 h-7 rounded-full border-2 border-slate-500" style="background:#f8fafc" aria-label="Blanco"></button>
+          <button type="button" data-color="#1e293b" class="color-swatch w-7 h-7 rounded-full border-2 border-white/40" style="background:#1e293b" aria-label="Negro"></button>
+          <button type="button" data-color="#ea580c" class="color-swatch w-7 h-7 rounded-full border-2 border-white/40" style="background:#ea580c" aria-label="Naranja"></button>
+          <button type="button" data-color="#9333ea" class="color-swatch w-7 h-7 rounded-full border-2 border-white/40" style="background:#9333ea" aria-label="Violeta"></button>
+        </div>
+        <label class="flex items-center gap-2 mt-2 text-xs text-slate-300 cursor-pointer">
+          <input id="chk-apply-team-color" type="checkbox" class="rounded bg-slate-950 border-slate-600" />
+          <span>Aplicar este color a todo el equipo</span>
+        </label>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button id="btn-reset-token-meta" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300">Restaurar</button>
+        <button id="btn-save-token-meta" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white">Aplicar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Quick Formations -->
+  <div id="modal-formations" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-2xl p-4 shadow-2xl">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-base font-bold text-white">Formaciones rápidas</h2>
+        <button id="btn-close-formations" type="button" class="p-1 rounded-lg bg-slate-800 text-slate-300">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <p id="formations-subtitle" class="text-xs text-slate-400 mb-3">Acomoda ambos equipos con 1 toque</p>
+      <div id="formations-list" class="grid grid-cols-2 gap-2"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Training Elements (Cones & Zones) -->
+  <div id="modal-training" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-2xl p-4 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-white">Elementos de entrenamiento</h2>
+        <button id="btn-close-training" type="button" class="p-1 rounded-lg bg-slate-800 text-slate-300">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <p class="text-xs text-slate-400">Activá conos o zonas resaltadas para arrastrarlos por la cancha y grabarlos en tus jugadas.</p>
+      <div class="space-y-2">
+        <div class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5">
+          <span class="text-xs font-semibold text-white">Conos (4 unidades)</span>
+          <button id="btn-toggle-cones" type="button" class="px-3 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300">Mostrar</button>
+        </div>
+        <div class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5">
+          <span class="text-xs font-semibold text-white">Zonas sombreadas (2)</span>
+          <button id="btn-toggle-zones" type="button" class="px-3 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300">Mostrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-50 bg-slate-800 border border-slate-600 text-white text-xs font-semibold px-3.5 py-2 rounded-full shadow-lg pointer-events-none"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'pizarra_tactica_jugadas_v1';
+
+      // Default bench positions in board percentages (0..100)
+      function getInitialPositions() {
+        const pos = {};
+        // 11 Red tokens along top bench (y = 5.2%)
+        for (let i = 1; i <= 11; i++) {
+          pos['r' + i] = {
+            x: 7 + (i - 1) * 8.6,
+            y: 5.2
+          };
+        }
+        // 11 Blue tokens along bottom bench (y = 94.8%)
+        for (let i = 1; i <= 11; i++) {
+          pos['b' + i] = {
+            x: 6.5 + (i - 1) * 7.9,
+            y: 94.8
+          };
+        }
+        // Ball on bottom bench right side
+        pos['ball'] = { x: 93.5, y: 94.8 };
+        // 4 training cones & 2 tactical zones
+        pos['c1'] = { x: 20, y: 30 };
+        pos['c2'] = { x: 80, y: 30 };
+        pos['c3'] = { x: 20, y: 70 };
+        pos['c4'] = { x: 80, y: 70 };
+        pos['z1'] = { x: 50, y: 32 };
+        pos['z2'] = { x: 50, y: 68 };
+        return pos;
+      }
+
+      // 2 realistic pre-loaded sample plays so playback works immediately
+      function createSamplePlays() {
+        const baseFutsal = getInitialPositions();
+        const f1 = JSON.parse(JSON.stringify(baseFutsal));
+        f1.r1 = { x: 50, y: 17 };
+        f1.r2 = { x: 25, y: 34 };
+        f1.r3 = { x: 75, y: 34 };
+        f1.r4 = { x: 50, y: 45 };
+        f1.r5 = { x: 50, y: 60 };
+        f1.b1 = { x: 50, y: 83 };
+        f1.b2 = { x: 30, y: 70 };
+        f1.b3 = { x: 70, y: 70 };
+        f1.b4 = { x: 50, y: 56 };
+        f1.b5 = { x: 32, y: 46 };
+        f1.ball = { x: 50, y: 78 };
+
+        const f2 = JSON.parse(JSON.stringify(f1));
+        f2.b2 = { x: 18, y: 60 };
+        f2.b3 = { x: 82, y: 60 };
+        f2.b4 = { x: 64, y: 48 };
+        f2.b5 = { x: 24, y: 38 };
+        f2.r2 = { x: 22, y: 46 };
+        f2.r3 = { x: 72, y: 44 };
+        f2.ball = { x: 20, y: 59 };
+
+        const f3 = JSON.parse(JSON.stringify(f2));
+        f3.b4 = { x: 48, y: 30 };
+        f3.b5 = { x: 74, y: 26 };
+        f3.b2 = { x: 20, y: 42 };
+        f3.r1 = { x: 46, y: 16 };
+        f3.ball = { x: 48, y: 28 };
+
+        const baseCorner = getInitialPositions();
+        const c1 = JSON.parse(JSON.stringify(baseCorner));
+        c1.r1 = { x: 50, y: 16 };
+        c1.r2 = { x: 38, y: 24 };
+        c1.r3 = { x: 52, y: 26 };
+        c1.r4 = { x: 64, y: 25 };
+        c1.r5 = { x: 48, y: 34 };
+        c1.b2 = { x: 12, y: 14 };
+        c1.b3 = { x: 42, y: 42 };
+        c1.b4 = { x: 56, y: 44 };
+        c1.b5 = { x: 68, y: 40 };
+        c1.b6 = { x: 50, y: 55 };
+        c1.ball = { x: 12, y: 15 };
+
+        const c2 = JSON.parse(JSON.stringify(c1));
+        c2.b3 = { x: 35, y: 24 };
+        c2.b4 = { x: 48, y: 23 };
+        c2.b5 = { x: 58, y: 27 };
+        c2.r2 = { x: 36, y: 22 };
+        c2.r3 = { x: 49, y: 24 };
+        c2.ball = { x: 35, y: 22 };
+
+        return [
+          {
+            id: 'sample-futsal-1',
+            name: 'Salida 3-1 (Ejemplo Futsal)',
+            sport: 'futsal',
+            view: 'full',
+            steps: [f1, f2, f3],
+            createdAt: Date.now() - 86400000
+          },
+          {
+            id: 'sample-futbol-2',
+            name: 'Córner al 1er palo (Ejemplo)',
+            sport: 'futbol',
+            view: 'half',
+            steps: [c1, c2],
+            createdAt: Date.now() - 43200000
+          }
+        ];
+      }
+
+      const state = {
+        sport: 'futbol',       // 'futbol' | 'futsal'
+        isLandscape: false,
+        view: 'full',          // 'full' | 'half'
+        positions: getInitialPositions(),
+        isRecording: false,
+        recordedSteps: [],
+        recordedStepNotes: [],
+        tokenMeta: {},
+        showCones: false,
+        showZones: false,
+        editingTokenId: null,
+        selectedColor: '#dc2626',
+        savedPlays: [],
+        playback: {
+          active: false,
+          play: null,
+          playing: false,
+          progress: 0,         // float 0 .. (steps.length - 1)
+          speed: 1,
+          rafId: null,
+          lastTs: null
+        },
+        renameTargetId: null
+      };
+
+      // DOM elements
+      const boardStage = document.getElementById('board-stage');
+      const pitchContainer = document.getElementById('pitch-container');
+      const pitchSvg = document.getElementById('pitch-svg');
+      const tokensLayer = document.getElementById('tokens-layer');
+      const modeSubtitle = document.getElementById('mode-subtitle');
+      const recordingBadge = document.getElementById('recording-badge');
+      const recordingStepText = document.getElementById('recording-step-text');
+      const savedCountBadge = document.getElementById('saved-count-badge');
+
+      const btnSportFutbol = document.getElementById('btn-sport-futbol');
+      const btnSportFutsal = document.getElementById('btn-sport-futsal');
+      const btnViewFull = document.getElementById('btn-view-full');
+      const btnViewHalf = document.getElementById('btn-view-half');
+      const btnResetTokens = document.getElementById('btn-reset-tokens');
+      const btnSavedPlays = document.getElementById('btn-saved-plays');
+      const btnAndroidInfo = document.getElementById('btn-android-info');
+
+      const controlsEditor = document.getElementById('controls-editor');
+      const btnRecordToggle = document.getElementById('btn-record-toggle');
+      const recordBtnDot = document.getElementById('record-btn-dot');
+      const recordBtnLabel = document.getElementById('record-btn-label');
+      const btnSavePosition = document.getElementById('btn-save-position');
+      const btnCancelRecording = document.getElementById('btn-cancel-recording');
+
+      const controlsPlayback = document.getElementById('controls-playback');
+      const playbackTitle = document.getElementById('playback-title');
+      const playbackStepLabel = document.getElementById('playback-step-label');
+      const playbackScrubber = document.getElementById('playback-scrubber');
+      const btnPlayPause = document.getElementById('btn-play-pause');
+      const playIcon = document.getElementById('play-icon');
+      const pauseIcon = document.getElementById('pause-icon');
+      const playPauseLabel = document.getElementById('play-pause-label');
+      const btnPlayRestart = document.getElementById('btn-play-restart');
+      const btnPlayPrev = document.getElementById('btn-play-prev');
+      const btnPlayNext = document.getElementById('btn-play-next');
+      const btnExitPlayback = document.getElementById('btn-exit-playback');
+
+      const modalSavePlay = document.getElementById('modal-save-play');
+      const savePlayMeta = document.getElementById('save-play-meta');
+      const inputPlayName = document.getElementById('input-play-name');
+      const saveNameError = document.getElementById('save-name-error');
+      const btnModalSaveCancel = document.getElementById('btn-modal-save-cancel');
+      const btnModalSaveConfirm = document.getElementById('btn-modal-save-confirm');
+
+      const modalPlaysList = document.getElementById('modal-plays-list');
+      const playsListContainer = document.getElementById('plays-list-container');
+      const btnClosePlaysList = document.getElementById('btn-close-plays-list');
+
+      const modalRenamePlay = document.getElementById('modal-rename-play');
+      const inputRenamePlay = document.getElementById('input-rename-play');
+      const btnRenameCancel = document.getElementById('btn-rename-cancel');
+      const btnRenameConfirm = document.getElementById('btn-rename-confirm');
+
+      const modalAndroidInfo = document.getElementById('modal-android-info');
+      const btnCloseAndroidInfo = document.getElementById('btn-close-android-info');
+      const toastEl = document.getElementById('toast');
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2200);
+      }
+
+      // Storage helpers
+      function loadSavedPlays() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              state.savedPlays = parsed;
+              updateSavedBadge();
+              return;
+            }
+          }
+        } catch (e) {}
+        state.savedPlays = createSamplePlays();
+        persistSavedPlays();
+        updateSavedBadge();
+      }
+
+      function persistSavedPlays() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.savedPlays));
+        } catch (e) {}
+        updateSavedBadge();
+      }
+
+      function updateSavedBadge() {
+        savedCountBadge.textContent = String(state.savedPlays.length);
+      }
+
+      const appShell = document.getElementById('app-shell');
+      const boardWrapper = document.getElementById('board-wrapper');
+      const benchRed = document.getElementById('bench-red');
+      const benchBlue = document.getElementById('bench-blue');
+
+      function detectLandscape() {
+        return window.innerWidth > window.innerHeight * 1.08;
+      }
+
+      function layoutBoardStage() {
+        const nextLandscape = detectLandscape();
+        const orientationChanged = nextLandscape !== state.isLandscape;
+        state.isLandscape = nextLandscape;
+
+        if (state.isLandscape) {
+          appShell.classList.remove('max-w-md');
+          appShell.classList.add('max-w-4xl');
+          boardStage.classList.remove('flex-col');
+          boardStage.classList.add('flex-row');
+          benchRed.className = 'w-[8.5%] h-full rounded-l-xl bg-slate-950/70 border border-red-500/20';
+          pitchContainer.className = 'relative h-full w-[80.5%] mx-1 rounded-xl overflow-hidden shadow-inner border border-slate-700/60';
+          benchBlue.className = 'w-[8.5%] h-full rounded-r-xl bg-slate-950/70 border border-blue-500/20';
+        } else {
+          appShell.classList.remove('max-w-4xl');
+          appShell.classList.add('max-w-md');
+          boardStage.classList.remove('flex-row');
+          boardStage.classList.add('flex-col');
+          benchRed.className = 'h-[8.5%] w-full rounded-t-xl bg-slate-950/70 border border-red-500/20';
+          pitchContainer.className = 'relative w-full h-[80.5%] my-1 rounded-xl overflow-hidden shadow-inner border border-slate-700/60';
+          benchBlue.className = 'h-[8.5%] w-full rounded-b-xl bg-slate-950/70 border border-blue-500/20';
+        }
+
+        const wr = boardWrapper.getBoundingClientRect();
+        if (wr.width && wr.height) {
+          if (state.isLandscape) {
+            const aspect = 15.2 / 9;
+            const h = Math.min(wr.height, wr.width / aspect, 440);
+            const w = h * aspect;
+            boardStage.style.width = Math.floor(w) + 'px';
+            boardStage.style.height = Math.floor(h) + 'px';
+          } else {
+            const aspect = 9 / 15.2;
+            const w = Math.min(wr.width, wr.height * aspect, 400);
+            const h = w / aspect;
+            boardStage.style.width = Math.floor(w) + 'px';
+            boardStage.style.height = Math.floor(h) + 'px';
+          }
+        }
+
+        if (orientationChanged) {
+          renderPitch();
+          if (state.playback.active) {
+            renderInterpolatedFrame(state.playback.progress);
+          } else {
+            document.getElementById('playback-note-banner').classList.add('hidden');
+        applyTrainingVisibility();
+        applyPositionsToDOM(state.positions);
+          }
+        }
+        updateTokenSizes();
+      }
+
+      // Token proportionality based on pitch short side & sport
+      function updateTokenSizes() {
+        const rect = pitchContainer.getBoundingClientRect();
+        const shortSide = Math.min(rect.width, rect.height);
+        if (!shortSide) return;
+        const ratio = state.sport === 'futsal' ? 0.072 : 0.066;
+        const tokenPx = Math.max(16, Math.min(34, shortSide * ratio));
+        const ballPx = Math.max(13, Math.min(26, tokenPx * 0.78));
+        document.documentElement.style.setProperty('--token-size', tokenPx.toFixed(1) + 'px');
+        document.documentElement.style.setProperty('--ball-size', ballPx.toFixed(1) + 'px');
+      }
+
+      if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(layoutBoardStage).observe(boardWrapper);
+      }
+      window.addEventListener('resize', layoutBoardStage);
+      window.addEventListener('orientationchange', () => setTimeout(layoutBoardStage, 120));
+
+      // Render vertical pitch SVG (Fútbol/Futsal x Full/Half)
+      function renderPitch() {
+        const isFutsal = state.sport === 'futsal';
+        const isHalf = state.view === 'half';
+
+        // ViewBox 100x160 in vertical, 160x100 in horizontal
+        pitchSvg.setAttribute('viewBox', state.isLandscape ? '0 0 160 100' : '0 0 100 160');
+
+        let svg = '';
+        if (!isFutsal) {
+          // Fútbol grass stripes
+          svg += `<rect x="0" y="0" width="100" height="160" fill="#15803d"/>`;
+          for (let i = 0; i < 10; i++) {
+            if (i % 2 === 0) {
+              svg += `<rect x="0" y="${i * 16}" width="100" height="16" fill="#166534" opacity="0.55"/>`;
+            }
+          }
+        } else {
+          // Futsal indoor court
+          svg += `<rect x="0" y="0" width="100" height="160" fill="#0e7490"/>`;
+          svg += `<rect x="4" y="4" width="92" height="152" fill="#0284c7" opacity="0.45"/>`;
+        }
+
+        const lineColor = 'rgba(255,255,255,0.9)';
+        const sw = 0.85;
+
+        if (!isHalf) {
+          // Full vertical pitch (4..96 x 4..156)
+          svg += `<rect x="4" y="4" width="92" height="152" fill="none" stroke="${lineColor}" stroke-width="${sw}"/>`;
+          // Halfway line & center circle
+          svg += `<line x1="4" y1="80" x2="96" y2="80" stroke="${lineColor}" stroke-width="${sw}"/>`;
+          svg += `<circle cx="50" cy="80" r="${isFutsal ? 11 : 13}" fill="none" stroke="${lineColor}" stroke-width="${sw}"/>`;
+          svg += `<circle cx="50" cy="80" r="0.9" fill="${lineColor}"/>`;
+
+          if (!isFutsal) {
+            // Soccer penalty areas (top & bottom)
+            svg += `<rect x="24" y="4" width="52" height="22" fill="none" stroke="${lineColor}" stroke-width="${sw}"/>`;
+            svg += `<rect x="37" y="4" width="26" height="8" fill="none" stroke="${lineColor}" stroke-width="${sw}"/>`;
+            svg += `<circle cx="50" cy="18.5" r="0.8" fill="${lineColor}"/>`;
+            svg += `<path d="M 40 26 A 12 12 0 0 0 60 26" fill="none" stroke="${lineColor}" stroke-width="${sw}"/>`;
+
+            svg += `<rect x="24" y="134" width="52" height="22" fill="none" stroke="${lineColor}" stroke-width="${sw}"/>`;
+            svg += `<rect x="37" y="148" width="26" height="8" fill="none" stroke="${lineColor}" stroke-width="${sw}"/>`;
+            svg += `<circle cx="50" cy="141.5" r="0.8" fill="${lineColor}"/>`;
+            svg += `<path d="M 40 134 A 12 12 0 0 1 60 134" fill="none" stroke="${lineColor}" stroke-width="${sw}"/>`;
+          } else {
+            // Futsal 6m D-shaped areas & 10m marks
+            svg += `<path d="M 27 4 A 18 18 0 0 0 45 22 L 55 22 A 18 18 0 0 0 73 4" fill="none" stroke="${lineColor}" stroke-width="${sw}"/>`;
+            svg += `<circle cx="50" cy="17" r="0.85" fill="${lineColor}"/>`;
+            svg += `<circle cx="50" cy="27" r="0.7" fill="${lineColor}"/>`;
+
+            svg += `<path d="M 27 156 A 18 18 0 0 1 45 138 L 55 138 A 18 18 0 0 1 73 156" fill="none" stroke="${lineColor}" stroke-width="${sw}"/>`;
+            svg += `<circle cx="50" cy="143" r="0.85" fill="${lineColor}"/>`;
+            svg += `<circle cx="50" cy="133" r="0.7" fill="${lineColor}"/>`;
+          }
+
+          // Goals
+          svg += `<rect x="43" y="1.5" width="14" height="2.5" fill="rgba(255,255,255,0.22)" stroke="${lineColor}" stroke-width="0.7"/>`;
+          svg += `<rect x="43" y="156" width="14" height="2.5" fill="rgba(255,255,255,0.22)" stroke="${lineColor}" stroke-width="0.7"/>`;
+
+          // Corner arcs
+          svg += `<path d="M 4 7 A 3 3 0 0 0 7 4" fill="none" stroke="${lineColor}" stroke-width="0.7"/>`;
+          svg += `<path d="M 93 4 A 3 3 0 0 0 96 7" fill="none" stroke="${lineColor}" stroke-width="0.7"/>`;
+          svg += `<path d="M 4 153 A 3 3 0 0 1 7 156" fill="none" stroke="${lineColor}" stroke-width="0.7"/>`;
+          svg += `<path d="M 93 156 A 3 3 0 0 1 96 153" fill="none" stroke="${lineColor}" stroke-width="0.7"/>`;
+        } else {
+          // Half pitch (attacking half: top goal at y=6, halfway line at y=154)
+          svg += `<rect x="4" y="6" width="92" height="148" fill="none" stroke="${lineColor}" stroke-width="${sw}"/>`;
+          // Halfway arc at bottom
+          svg += `<path d="M 35 154 A 15 15 0 0 1 65 154" fill="none" stroke="${lineColor}" stroke-width="${sw}"/>`;
+          svg += `<circle cx="50" cy="154" r="1" fill="${lineColor}"/>`;
+
+          if (!isFutsal) {
+            svg += `<rect x="20" y="6" width="60" height="44" fill="none" stroke="${lineColor}" stroke-width="${sw}"/>`;
+            svg += `<rect x="35" y="6" width="30" height="16" fill="none" stroke="${lineColor}" stroke-width="${sw}"/>`;
+            svg += `<circle cx="50" cy="35" r="0.9" fill="${lineColor}"/>`;
+            svg += `<path d="M 37 50 A 16 16 0 0 0 63 50" fill="none" stroke="${lineColor}" stroke-width="${sw}"/>`;
+          } else {
+            svg += `<path d="M 22 6 A 24 24 0 0 0 46 38 L 54 38 A 24 24 0 0 0 78 6" fill="none" stroke="${lineColor}" stroke-width="${sw}"/>`;
+            svg += `<circle cx="50" cy="30" r="1" fill="${lineColor}"/>`;
+            svg += `<circle cx="50" cy="50" r="0.85" fill="${lineColor}"/>`;
+          }
+
+          // Top goal
+          svg += `<rect x="41" y="2.5" width="18" height="3.5" fill="rgba(255,255,255,0.22)" stroke="${lineColor}" stroke-width="0.75"/>`;
+          // Corner arcs
+          svg += `<path d="M 4 10 A 4 4 0 0 0 8 6" fill="none" stroke="${lineColor}" stroke-width="0.7"/>`;
+          svg += `<path d="M 92 6 A 4 4 0 0 0 96 10" fill="none" stroke="${lineColor}" stroke-width="0.7"/>`;
+        }
+
+        pitchSvg.innerHTML = state.isLandscape ? `<g transform="matrix(0 1 1 0 0 0)">${svg}</g>` : svg;
+
+        // Update selector button styles
+        btnSportFutbol.className = 'flex-1 text-xs font-semibold py-1.5 rounded-md transition-colors ' +
+          (state.sport === 'futbol' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white');
+        btnSportFutsal.className = 'flex-1 text-xs font-semibold py-1.5 rounded-md transition-colors ' +
+          (state.sport === 'futsal' ? 'bg-sky-600 text-white' : 'text-slate-400 hover:text-white');
+
+        btnViewFull.className = 'flex-1 text-xs font-semibold py-1.5 rounded-md transition-colors ' +
+          (state.view === 'full' ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white');
+        btnViewHalf.className = 'flex-1 text-xs font-semibold py-1.5 rounded-md transition-colors ' +
+          (state.view === 'half' ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white');
+
+        updateTokenSizes();
+      }
+
+      // Build and position draggable tokens
+      const tokenElements = {};
+      function initTokensDOM() {
+        tokensLayer.innerHTML = '';
+
+        for (let i = 1; i <= 11; i++) {
+          const id = 'r' + i;
+          const el = document.createElement('div');
+          el.className = 'token token-red pointer-events-auto';
+          el.textContent = String(i);
+          el.dataset.id = id;
+          attachDragHandlers(el, id);
+          tokensLayer.appendChild(el);
+          tokenElements[id] = el;
+        }
+
+        for (let i = 1; i <= 11; i++) {
+          const id = 'b' + i;
+          const el = document.createElement('div');
+          el.className = 'token token-blue pointer-events-auto';
+          el.textContent = String(i);
+          el.dataset.id = id;
+          attachDragHandlers(el, id);
+          tokensLayer.appendChild(el);
+          tokenElements[id] = el;
+        }
+
+        const ballEl = document.createElement('div');
+        ballEl.className = 'token token-ball pointer-events-auto';
+        ballEl.dataset.id = 'ball';
+        ballEl.innerHTML = `<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14.5" fill="#ffffff" stroke="#0f172a" stroke-width="2"/><polygon points="16,9 21,13 19,19 13,19 11,13" fill="#0f172a"/><line x1="16" y1="9" x2="16" y2="2" stroke="#0f172a" stroke-width="1.6"/><line x1="21" y1="13" x2="29" y2="10" stroke="#0f172a" stroke-width="1.6"/><line x1="19" y1="19" x2="25" y2="27" stroke="#0f172a" stroke-width="1.6"/><line x1="13" y1="19" x2="7" y2="27" stroke="#0f172a" stroke-width="1.6"/><line x1="11" y1="13" x2="3" y2="10" stroke="#0f172a" stroke-width="1.6"/></svg>`;
+        attachDragHandlers(ballEl, 'ball');
+        tokensLayer.appendChild(ballEl);
+        tokenElements['ball'] = ballEl;
+
+        // 2 Tactical Zones
+        for (let i = 1; i <= 2; i++) {
+          const id = 'z' + i;
+          const el = document.createElement('div');
+          el.className = 'token token-zone pointer-events-auto hidden';
+          el.dataset.id = id;
+          attachDragHandlers(el, id);
+          tokensLayer.appendChild(el);
+          tokenElements[id] = el;
+        }
+
+        // 4 Training Cones
+        for (let i = 1; i <= 4; i++) {
+          const id = 'c' + i;
+          const el = document.createElement('div');
+          el.className = 'token token-cone pointer-events-auto hidden';
+          el.dataset.id = id;
+          el.innerHTML = '<svg viewBox="0 0 24 24" class="w-full h-full"><polygon points="12,3 19,19 5,19" fill="#f97316" stroke="#ffffff" stroke-width="1.6"/><rect x="3" y="19" width="18" height="3" rx="1.2" fill="#ea580c" stroke="#ffffff" stroke-width="1.2"/></svg>';
+          attachDragHandlers(el, id);
+          tokensLayer.appendChild(el);
+          tokenElements[id] = el;
+        }
+
+        applyAllTokenAppearances();
+        applyTrainingVisibility();
+        document.getElementById('playback-note-banner').classList.add('hidden');
+        applyTrainingVisibility();
+        applyPositionsToDOM(state.positions);
+      }
+
+      function applyPositionsToDOM(posMap) {
+        for (const id in tokenElements) {
+          const p = posMap[id];
+          if (!p) continue;
+          const sx = state.isLandscape ? p.y : p.x;
+          const sy = state.isLandscape ? p.x : p.y;
+          tokenElements[id].style.left = sx + '%';
+          tokenElements[id].style.top = sy + '%';
+        }
+      }
+
+      // Pointer drag logic (touch + mouse) + tap-to-edit on player tokens
+      function attachDragHandlers(el, id) {
+        let activePointerId = null;
+        let startX = 0;
+        let startY = 0;
+        let moved = false;
+
+        el.addEventListener('pointerdown', (e) => {
+          if (state.playback.active) return;
+          e.preventDefault();
+          activePointerId = e.pointerId;
+          startX = e.clientX;
+          startY = e.clientY;
+          moved = false;
+          el.setPointerCapture(e.pointerId);
+          el.classList.add('dragging');
+        });
+
+        el.addEventListener('pointermove', (e) => {
+          if (activePointerId !== e.pointerId) return;
+          e.preventDefault();
+          if (Math.hypot(e.clientX - startX, e.clientY - startY) > 6) {
+            moved = true;
+          }
+          if (moved) {
+            updateTokenFromPointer(e, id);
+          }
+        });
+
+        function endDrag(e) {
+          if (activePointerId !== e.pointerId) return;
+          activePointerId = null;
+          el.classList.remove('dragging');
+          if (el.hasPointerCapture(e.pointerId)) {
+            el.releasePointerCapture(e.pointerId);
+          }
+          if (!moved && (id.startsWith('r') || id.startsWith('b'))) {
+            openEditTokenModal(id);
+          }
+        }
+
+        el.addEventListener('pointerup', endDrag);
+        el.addEventListener('pointercancel', endDrag);
+      }
+
+      function updateTokenFromPointer(e, id) {
+        const rect = boardStage.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        let sx = ((e.clientX - rect.left) / rect.width) * 100;
+        let sy = ((e.clientY - rect.top) / rect.height) * 100;
+        sx = Math.max(2.5, Math.min(97.5, sx));
+        sy = Math.max(2.5, Math.min(97.5, sy));
+        const cx = state.isLandscape ? sy : sx;
+        const cy = state.isLandscape ? sx : sy;
+        state.positions[id] = { x: cx, y: cy };
+        tokenElements[id].style.left = sx + '%';
+        tokenElements[id].style.top = sy + '%';
+      }
+
+      // Recording workflow
+      function updateEditorUI() {
+        if (state.isRecording) {
+          btnRecordToggle.className = 'flex-1 flex items-center justify-center gap-2 bg-red-600 hover:bg-red-500 active:bg-red-700 text-white text-xs sm:text-sm font-bold py-2.5 px-3 rounded-xl transition-colors shadow-sm';
+          recordBtnDot.className = 'w-2.5 h-2.5 rounded-full bg-white recording-dot';
+          recordBtnLabel.textContent = 'Guardar grabación';
+          btnSavePosition.disabled = false;
+          btnCancelRecording.classList.remove('hidden');
+          recordingBadge.classList.remove('hidden');
+          recordingBadge.classList.add('flex');
+          recordingStepText.textContent = 'Pos. ' + state.recordedSteps.length;
+          modeSubtitle.textContent = 'Grabando jugada (' + state.recordedSteps.length + ' pos.)';
+          document.getElementById('recording-note-row').classList.remove('hidden');
+        } else {
+          btnRecordToggle.className = 'flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs sm:text-sm font-bold py-2.5 px-3 rounded-xl transition-colors shadow-sm';
+          recordBtnDot.className = 'w-2.5 h-2.5 rounded-full bg-white/90';
+          recordBtnLabel.textContent = 'Iniciar grabación';
+          btnSavePosition.disabled = true;
+          btnCancelRecording.classList.add('hidden');
+          recordingBadge.classList.add('hidden');
+          recordingBadge.classList.remove('flex');
+          modeSubtitle.textContent = 'Modo libre';
+          document.getElementById('recording-note-row').classList.add('hidden');
+        }
+      }
+
+      btnRecordToggle.addEventListener('click', () => {
+        if (!state.isRecording) {
+          state.isRecording = true;
+          state.recordedSteps = [JSON.parse(JSON.stringify(state.positions))];
+          state.recordedStepNotes = [''];
+          document.getElementById('input-step-note').value = '';
+          updateEditorUI();
+          showToast('Grabación iniciada (posición inicial guardada)');
+        } else {
+          // Open save modal
+          const sportLabel = state.sport === 'futsal' ? 'Futsal' : 'Fútbol';
+          const viewLabel = state.view === 'half' ? 'Media cancha' : 'Cancha completa';
+          savePlayMeta.textContent = `${sportLabel} · ${viewLabel} · ${state.recordedSteps.length} posiciones`;
+          inputPlayName.value = '';
+          saveNameError.classList.add('hidden');
+          modalSavePlay.classList.remove('hidden');
+          setTimeout(() => inputPlayName.focus(), 50);
+        }
+      });
+
+      btnSavePosition.addEventListener('click', () => {
+        if (!state.isRecording) return;
+        const noteInput = document.getElementById('input-step-note');
+        const noteVal = noteInput.value.trim();
+        if (state.recordedStepNotes.length === state.recordedSteps.length) {
+          state.recordedStepNotes[state.recordedStepNotes.length - 1] = noteVal;
+        }
+        state.recordedSteps.push(JSON.parse(JSON.stringify(state.positions)));
+        state.recordedStepNotes.push('');
+        noteInput.value = '';
+        updateEditorUI();
+        showToast('Posición ' + state.recordedSteps.length + ' guardada');
+      });
+
+      btnCancelRecording.addEventListener('click', () => {
+        state.isRecording = false;
+        state.recordedSteps = [];
+        updateEditorUI();
+        showToast('Grabación cancelada');
+      });
+
+      btnModalSaveCancel.addEventListener('click', () => {
+        modalSavePlay.classList.add('hidden');
+      });
+
+      btnModalSaveConfirm.addEventListener('click', () => {
+        const name = inputPlayName.value.trim();
+        if (!name) {
+          saveNameError.classList.remove('hidden');
+          inputPlayName.focus();
+          return;
+        }
+        const pendingNote = document.getElementById('input-step-note').value.trim();
+        if (pendingNote && state.recordedStepNotes.length === state.recordedSteps.length) {
+          state.recordedStepNotes[state.recordedStepNotes.length - 1] = pendingNote;
+        }
+        const newPlay = {
+          id: 'play-' + Date.now(),
+          name,
+          sport: state.sport,
+          view: state.view,
+          steps: JSON.parse(JSON.stringify(state.recordedSteps)),
+          stepNotes: JSON.parse(JSON.stringify(state.recordedStepNotes)),
+          showCones: state.showCones,
+          showZones: state.showZones,
+          createdAt: Date.now()
+        };
+        state.savedPlays.unshift(newPlay);
+        persistSavedPlays();
+
+        state.isRecording = false;
+        state.recordedSteps = [];
+        modalSavePlay.classList.add('hidden');
+        updateEditorUI();
+        showToast('Jugada "' + name + '" guardada');
+      });
+
+      inputPlayName.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') btnModalSaveConfirm.click();
+      });
+
+      // Pitch & Reset Controls
+      btnSportFutbol.addEventListener('click', () => {
+        if (state.playback.active) return;
+        state.sport = 'futbol';
+        renderPitch();
+      });
+
+      btnSportFutsal.addEventListener('click', () => {
+        if (state.playback.active) return;
+        state.sport = 'futsal';
+        renderPitch();
+      });
+
+      btnViewFull.addEventListener('click', () => {
+        if (state.playback.active) return;
+        state.view = 'full';
+        renderPitch();
+      });
+
+      btnViewHalf.addEventListener('click', () => {
+        if (state.playback.active) return;
+        state.view = 'half';
+        renderPitch();
+      });
+
+      btnResetTokens.addEventListener('click', () => {
+        if (state.playback.active) return;
+        state.positions = getInitialPositions();
+        document.getElementById('playback-note-banner').classList.add('hidden');
+        applyTrainingVisibility();
+        applyPositionsToDOM(state.positions);
+        showToast('Fichas ordenadas');
+      });
+
+      // Saved Plays Drawer / Modal
+      function renderPlaysList() {
+        if (state.savedPlays.length === 0) {
+          playsListContainer.innerHTML = '<div class="text-center py-8 text-xs text-slate-400">Todavía no hay jugadas grabadas.</div>';
+          return;
+        }
+
+        playsListContainer.innerHTML = '';
+        state.savedPlays.forEach((play) => {
+          const card = document.createElement('div');
+          card.className = 'bg-slate-950/70 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2';
+
+          const info = document.createElement('div');
+          info.className = 'min-w-0 flex-1 cursor-pointer';
+          const sportBadge = play.sport === 'futsal' ? 'Futsal' : 'Fútbol';
+          const viewBadge = play.view === 'half' ? 'Media' : 'Completa';
+          info.innerHTML = `
+            <p class="text-sm font-bold text-white truncate"></p>
+            <div class="flex items-center gap-1.5 mt-1">
+              <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">${sportBadge}</span>
+              <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">${viewBadge}</span>
+              <span class="text-[10px] font-semibold text-sky-400">${play.steps.length} pos.</span>
+            </div>
+          `;
+          info.querySelector('p').textContent = play.name;
+          info.addEventListener('click', () => {
+            modalPlaysList.classList.add('hidden');
+            startPlaybackMode(play);
+          });
+
+          const actions = document.createElement('div');
+          actions.className = 'flex items-center gap-1 shrink-0';
+
+          const btnPlay = document.createElement('button');
+          btnPlay.type = 'button';
+          btnPlay.title = 'Reproducir';
+          btnPlay.className = 'p-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white';
+          btnPlay.innerHTML = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>';
+          btnPlay.addEventListener('click', () => {
+            modalPlaysList.classList.add('hidden');
+            startPlaybackMode(play);
+          });
+
+          const btnRename = document.createElement('button');
+          btnRename.type = 'button';
+          btnRename.title = 'Renombrar';
+          btnRename.className = 'p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300';
+          btnRename.innerHTML = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
+          btnRename.addEventListener('click', () => {
+            state.renameTargetId = play.id;
+            inputRenamePlay.value = play.name;
+            modalRenamePlay.classList.remove('hidden');
+            setTimeout(() => inputRenamePlay.focus(), 50);
+          });
+
+          const btnDelete = document.createElement('button');
+          btnDelete.type = 'button';
+          btnDelete.title = 'Eliminar';
+          btnDelete.className = 'p-2 rounded-lg bg-slate-800 hover:bg-red-600/80 text-slate-300 hover:text-white';
+          btnDelete.innerHTML = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
+          btnDelete.addEventListener('click', () => {
+            state.savedPlays = state.savedPlays.filter((p) => p.id !== play.id);
+            persistSavedPlays();
+            renderPlaysList();
+            showToast('Jugada eliminada');
+          });
+
+          const btnExport = document.createElement('button');
+          btnExport.type = 'button';
+          btnExport.title = 'Exportar video';
+          btnExport.className = 'p-2 rounded-lg bg-emerald-700/80 hover:bg-emerald-600 text-white';
+          btnExport.innerHTML = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>';
+          btnExport.addEventListener('click', () => {
+            modalPlaysList.classList.add('hidden');
+            exportPlayToVideo(play);
+          });
+
+          const btnJson = document.createElement('button');
+          btnJson.type = 'button';
+          btnJson.title = 'Compartir .json editable';
+          btnJson.className = 'p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-[10px] font-bold';
+          btnJson.textContent = 'JSON';
+          btnJson.addEventListener('click', () => exportPlayAsJson(play));
+
+          actions.append(btnPlay, btnExport, btnJson, btnRename, btnDelete);
+          card.append(info, actions);
+          playsListContainer.appendChild(card);
+        });
+      }
+
+      btnSavedPlays.addEventListener('click', () => {
+        if (state.isRecording) {
+          showToast('Guardá o cancelá la grabación actual primero');
+          return;
+        }
+        renderPlaysList();
+        modalPlaysList.classList.remove('hidden');
+      });
+
+      btnClosePlaysList.addEventListener('click', () => {
+        modalPlaysList.classList.add('hidden');
+      });
+
+      btnRenameCancel.addEventListener('click', () => {
+        modalRenamePlay.classList.add('hidden');
+      });
+
+      btnRenameConfirm.addEventListener('click', () => {
+        const newName = inputRenamePlay.value.trim();
+        if (!newName) return;
+        const target = state.savedPlays.find((p) => p.id === state.renameTargetId);
+        if (target) {
+          target.name = newName;
+          persistSavedPlays();
+          renderPlaysList();
+          if (state.playback.active && state.playback.play && state.playback.play.id === target.id) {
+            playbackTitle.textContent = newName;
+          }
+          showToast('Nombre actualizado');
+        }
+        modalRenamePlay.classList.add('hidden');
+      });
+
+      // Smooth Playback & Interpolation
+      function easeInOutQuad(t) {
+        return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      }
+
+      function renderInterpolatedFrame(progress) {
+        const play = state.playback.play;
+        if (!play || !play.steps.length) return;
+        const maxIdx = play.steps.length - 1;
+        const clamped = Math.max(0, Math.min(maxIdx, progress));
+        const idxA = Math.floor(clamped);
+        const idxB = Math.min(maxIdx, idxA + 1);
+        const rawT = clamped - idxA;
+        const t = easeInOutQuad(rawT);
+
+        const stepA = play.steps[idxA];
+        const stepB = play.steps[idxB];
+        const framePos = {};
+
+        for (const id in tokenElements) {
+          const pA = stepA[id] || state.positions[id];
+          const pB = stepB[id] || pA;
+          framePos[id] = {
+            x: pA.x + (pB.x - pA.x) * t,
+            y: pA.y + (pB.y - pA.y) * t
+          };
+        }
+
+        applyPositionsToDOM(framePos);
+
+        const currentStepNum = Math.min(play.steps.length, Math.round(clamped) + 1);
+        playbackStepLabel.textContent = `Paso ${currentStepNum} de ${play.steps.length}`;
+        const noteBanner = document.getElementById('playback-note-banner');
+        const stepNote = (play.stepNotes && play.stepNotes[currentStepNum - 1]) ? play.stepNotes[currentStepNum - 1] : '';
+        if (stepNote) {
+          noteBanner.textContent = stepNote;
+          noteBanner.classList.remove('hidden');
+        } else {
+          noteBanner.classList.add('hidden');
+        }
+        playbackScrubber.value = maxIdx > 0 ? String((clamped / maxIdx) * 100) : '0';
+      }
+
+      function startPlaybackMode(play) {
+        stopAnimationLoop();
+        state.playback.active = true;
+        state.playback.play = play;
+        state.playback.playing = true;
+        state.playback.progress = 0;
+        state.playback.lastTs = null;
+
+        // Switch pitch & training elements to match play
+        state.sport = play.sport || 'futbol';
+        state.view = play.view || 'full';
+        renderPitch();
+        for (let i = 1; i <= 4; i++) {
+          if (tokenElements['c' + i]) tokenElements['c' + i].classList.toggle('hidden', !play.showCones);
+        }
+        for (let i = 1; i <= 2; i++) {
+          if (tokenElements['z' + i]) tokenElements['z' + i].classList.toggle('hidden', !play.showZones);
+        }
+
+        controlsEditor.classList.add('hidden');
+        controlsPlayback.classList.remove('hidden');
+        controlsPlayback.classList.add('flex');
+        playbackTitle.textContent = play.name;
+        modeSubtitle.textContent = 'Reproduciendo jugada';
+
+        updatePlayPauseUI();
+        renderInterpolatedFrame(0);
+        if (play.steps.length > 1) {
+          state.playback.rafId = requestAnimationFrame(animationTick);
+        } else {
+          state.playback.playing = false;
+          updatePlayPauseUI();
+        }
+      }
+
+      function animationTick(ts) {
+        if (!state.playback.active || !state.playback.playing) return;
+        if (state.playback.lastTs === null) {
+          state.playback.lastTs = ts;
+        }
+        const dtSec = Math.min(0.1, (ts - state.playback.lastTs) / 1000);
+        state.playback.lastTs = ts;
+
+        const stepsPerSec = 0.72 * state.playback.speed; // ~1.4s per transition at 1x
+        const maxIdx = state.playback.play.steps.length - 1;
+        state.playback.progress += dtSec * stepsPerSec;
+
+        if (state.playback.progress >= maxIdx) {
+          state.playback.progress = maxIdx;
+          state.playback.playing = false;
+          renderInterpolatedFrame(maxIdx);
+          updatePlayPauseUI();
+          return;
+        }
+
+        renderInterpolatedFrame(state.playback.progress);
+        state.playback.rafId = requestAnimationFrame(animationTick);
+      }
+
+      function stopAnimationLoop() {
+        if (state.playback.rafId !== null) {
+          cancelAnimationFrame(state.playback.rafId);
+          state.playback.rafId = null;
+        }
+        state.playback.lastTs = null;
+      }
+
+      function updatePlayPauseUI() {
+        if (state.playback.playing) {
+          playIcon.classList.add('hidden');
+          pauseIcon.classList.remove('hidden');
+          playPauseLabel.textContent = 'Pausar';
+        } else {
+          playIcon.classList.remove('hidden');
+          pauseIcon.classList.add('hidden');
+          playPauseLabel.textContent = 'Reproducir';
+        }
+      }
+
+      btnPlayPause.addEventListener('click', () => {
+        if (!state.playback.active || !state.playback.play) return;
+        const maxIdx = state.playback.play.steps.length - 1;
+        if (maxIdx <= 0) return;
+
+        if (state.playback.playing) {
+          state.playback.playing = false;
+          stopAnimationLoop();
+        } else {
+          if (state.playback.progress >= maxIdx) {
+            state.playback.progress = 0;
+          }
+          state.playback.playing = true;
+          state.playback.lastTs = null;
+          state.playback.rafId = requestAnimationFrame(animationTick);
+        }
+        updatePlayPauseUI();
+      });
+
+      btnPlayRestart.addEventListener('click', () => {
+        if (!state.playback.active || !state.playback.play) return;
+        stopAnimationLoop();
+        state.playback.progress = 0;
+        renderInterpolatedFrame(0);
+        if (state.playback.play.steps.length > 1) {
+          state.playback.playing = true;
+          state.playback.rafId = requestAnimationFrame(animationTick);
+        } else {
+          state.playback.playing = false;
+        }
+        updatePlayPauseUI();
+      });
+
+      btnPlayPrev.addEventListener('click', () => {
+        if (!state.playback.active || !state.playback.play) return;
+        stopAnimationLoop();
+        state.playback.playing = false;
+        state.playback.progress = Math.max(0, Math.ceil(state.playback.progress) - 1);
+        renderInterpolatedFrame(state.playback.progress);
+        updatePlayPauseUI();
+      });
+
+      btnPlayNext.addEventListener('click', () => {
+        if (!state.playback.active || !state.playback.play) return;
+        stopAnimationLoop();
+        state.playback.playing = false;
+        const maxIdx = state.playback.play.steps.length - 1;
+        state.playback.progress = Math.min(maxIdx, Math.floor(state.playback.progress) + 1);
+        renderInterpolatedFrame(state.playback.progress);
+        updatePlayPauseUI();
+      });
+
+      playbackScrubber.addEventListener('input', () => {
+        if (!state.playback.active || !state.playback.play) return;
+        stopAnimationLoop();
+        state.playback.playing = false;
+        updatePlayPauseUI();
+        const maxIdx = state.playback.play.steps.length - 1;
+        state.playback.progress = (parseFloat(playbackScrubber.value) / 100) * maxIdx;
+        renderInterpolatedFrame(state.playback.progress);
+      });
+
+      document.querySelectorAll('.speed-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.playback.speed = parseFloat(btn.dataset.speed);
+          document.querySelectorAll('.speed-btn').forEach((b) => {
+            b.className = 'speed-btn px-2 py-1 rounded-md text-[11px] font-bold ' +
+              (b === btn ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-400');
+          });
+        });
+      });
+
+      btnExitPlayback.addEventListener('click', () => {
+        stopAnimationLoop();
+        state.playback.active = false;
+        state.playback.playing = false;
+        state.playback.play = null;
+
+        controlsPlayback.classList.add('hidden');
+        controlsPlayback.classList.remove('flex');
+        controlsEditor.classList.remove('hidden');
+        modeSubtitle.textContent = 'Modo libre';
+        document.getElementById('playback-note-banner').classList.add('hidden');
+        applyTrainingVisibility();
+        applyPositionsToDOM(state.positions);
+      });
+
+      // Android info modal
+      btnAndroidInfo.addEventListener('click', () => {
+        modalAndroidInfo.classList.remove('hidden');
+      });
+      btnCloseAndroidInfo.addEventListener('click', () => {
+        modalAndroidInfo.classList.add('hidden');
+      });
+
+      // Team Crest upload & persistence
+      const CREST_KEY = 'pizarra_tactica_escudo_v1';
+      const btnCrest = document.getElementById('btn-crest');
+      const pitchCrestImg = document.getElementById('pitch-crest-img');
+      const modalCrest = document.getElementById('modal-crest');
+      const btnCloseCrest = document.getElementById('btn-close-crest');
+      const crestPreviewBox = document.getElementById('crest-preview-box');
+      const crestPreviewImg = document.getElementById('crest-preview-img');
+      const inputCrestFile = document.getElementById('input-crest-file');
+      const btnUploadCrest = document.getElementById('btn-upload-crest');
+      const btnRemoveCrest = document.getElementById('btn-remove-crest');
+
+      function applyCrest(dataUrl) {
+        if (dataUrl) {
+          pitchCrestImg.src = dataUrl;
+          pitchCrestImg.classList.remove('hidden');
+          crestPreviewImg.src = dataUrl;
+          crestPreviewBox.classList.remove('hidden');
+          btnRemoveCrest.classList.remove('hidden');
+        } else {
+          pitchCrestImg.removeAttribute('src');
+          pitchCrestImg.classList.add('hidden');
+          crestPreviewImg.removeAttribute('src');
+          crestPreviewBox.classList.add('hidden');
+          btnRemoveCrest.classList.add('hidden');
+        }
+      }
+
+      function loadCrest() {
+        try {
+          const saved = localStorage.getItem(CREST_KEY);
+          if (saved) applyCrest(saved);
+        } catch (e) {}
+      }
+
+      btnCrest.addEventListener('click', () => {
+        modalCrest.classList.remove('hidden');
+      });
+
+      btnCloseCrest.addEventListener('click', () => {
+        modalCrest.classList.add('hidden');
+      });
+
+      btnUploadCrest.addEventListener('click', () => {
+        inputCrestFile.click();
+      });
+
+      btnRemoveCrest.addEventListener('click', () => {
+        try { localStorage.removeItem(CREST_KEY); } catch (e) {}
+        applyCrest(null);
+        modalCrest.classList.add('hidden');
+        showToast('Escudo quitado');
+      });
+
+      inputCrestFile.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 512;
+            const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+            const c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round(img.width * scale));
+            c.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = c.getContext('2d');
+            ctx.drawImage(img, 0, 0, c.width, c.height);
+            const dataUrl = c.toDataURL('image/png');
+            try { localStorage.setItem(CREST_KEY, dataUrl); } catch (err) {}
+            applyCrest(dataUrl);
+            modalCrest.classList.add('hidden');
+            showToast('Escudo agregado a la cancha');
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+        inputCrestFile.value = '';
+      });
+
+      // Video Export (Canvas + MediaRecorder + Web Share API for WhatsApp)
+      const btnExportPlayback = document.getElementById('btn-export-playback');
+      const modalExportVideo = document.getElementById('modal-export-video');
+      const exportVideoTitle = document.getElementById('export-video-title');
+      const btnCloseExportVideo = document.getElementById('btn-close-export-video');
+      const exportProgressBox = document.getElementById('export-progress-box');
+      const exportStatusText = document.getElementById('export-status-text');
+      const exportProgressBar = document.getElementById('export-progress-bar');
+      const exportReadyBox = document.getElementById('export-ready-box');
+      const exportVideoPreview = document.getElementById('export-video-preview');
+      const exportFormatNote = document.getElementById('export-format-note');
+      const btnShareWhatsapp = document.getElementById('btn-share-whatsapp');
+      const btnDownloadVideo = document.getElementById('btn-download-video');
+
+      let exportedVideoBlob = null;
+      let exportedVideoExt = 'webm';
+      let exportedVideoUrl = null;
+      let exportedPlayName = 'jugada';
+      let activeExportCancelled = false;
+
+      function getSupportedVideoMime() {
+        if (typeof MediaRecorder === 'undefined') return null;
+        const candidates = [
+          { mime: 'video/mp4;codecs=avc1', ext: 'mp4' },
+          { mime: 'video/mp4', ext: 'mp4' },
+          { mime: 'video/webm;codecs=vp9', ext: 'webm' },
+          { mime: 'video/webm;codecs=vp8', ext: 'webm' },
+          { mime: 'video/webm', ext: 'webm' }
+        ];
+        for (const c of candidates) {
+          if (MediaRecorder.isTypeSupported(c.mime)) return c;
+        }
+        return { mime: '', ext: 'webm' };
+      }
+
+      function drawPitchOnCanvas(ctx, w, h, sport, view, crestImg) {
+        ctx.fillStyle = '#0b1120';
+        ctx.fillRect(0, 0, w, h);
+
+        // Pitch area inside board (vertical 10%..90.5% height)
+        const px = w * 0.03;
+        const py = h * 0.10;
+        const pw = w * 0.94;
+        const ph = h * 0.80;
+
+        // Top & bottom bench subtle bars
+        ctx.fillStyle = '#070b14';
+        ctx.fillRect(px, h * 0.015, pw, h * 0.075);
+        ctx.fillRect(px, h * 0.91, pw, h * 0.075);
+
+        ctx.save();
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') {
+          ctx.roundRect(px, py, pw, ph, 14);
+        } else {
+          ctx.rect(px, py, pw, ph);
+        }
+        ctx.clip();
+
+        const isFutsal = sport === 'futsal';
+        const isHalf = view === 'half';
+
+        if (!isFutsal) {
+          ctx.fillStyle = '#15803d';
+          ctx.fillRect(px, py, pw, ph);
+          ctx.fillStyle = 'rgba(22, 101, 52, 0.55)';
+          for (let i = 0; i < 10; i += 2) {
+            ctx.fillRect(px, py + (i / 10) * ph, pw, ph / 10);
+          }
+        } else {
+          ctx.fillStyle = '#0e7490';
+          ctx.fillRect(px, py, pw, ph);
+          ctx.fillStyle = 'rgba(2, 132, 199, 0.45)';
+          ctx.fillRect(px + pw * 0.04, py + ph * 0.025, pw * 0.92, ph * 0.95);
+        }
+
+        // Semi-transparent crest in center
+        if (crestImg && crestImg.complete && crestImg.naturalWidth > 0) {
+          ctx.save();
+          ctx.globalAlpha = 0.24;
+          const maxC = Math.min(pw, ph) * 0.36;
+          const sc = Math.min(maxC / crestImg.naturalWidth, maxC / crestImg.naturalHeight);
+          const cw = crestImg.naturalWidth * sc;
+          const ch = crestImg.naturalHeight * sc;
+          ctx.drawImage(crestImg, px + (pw - cw) / 2, py + (ph - ch) / 2, cw, ch);
+          ctx.restore();
+        }
+
+        // Helper mapping 100x160 SVG coords to canvas
+        const mx = (vx) => px + (vx / 100) * pw;
+        const my = (vy) => py + (vy / 160) * ph;
+        const mr = (vr) => (vr / 100) * pw;
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.lineWidth = Math.max(2, pw * 0.008);
+
+        if (!isHalf) {
+          ctx.strokeRect(mx(4), my(4), mx(96) - mx(4), my(156) - my(4));
+          ctx.beginPath(); ctx.moveTo(mx(4), my(80)); ctx.lineTo(mx(96), my(80)); ctx.stroke();
+          ctx.beginPath(); ctx.arc(mx(50), my(80), mr(isFutsal ? 11 : 13), 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.arc(mx(50), my(80), mr(1), 0, Math.PI * 2); ctx.fill();
+
+          if (!isFutsal) {
+            ctx.strokeRect(mx(24), my(4), mx(76) - mx(24), my(26) - my(4));
+            ctx.strokeRect(mx(37), my(4), mx(63) - mx(37), my(12) - my(4));
+            ctx.beginPath(); ctx.arc(mx(50), my(18.5), mr(0.9), 0, Math.PI * 2); ctx.fill();
+            ctx.strokeRect(mx(24), my(134), mx(76) - mx(24), my(156) - my(134));
+            ctx.strokeRect(mx(37), my(148), mx(63) - mx(37), my(156) - my(148));
+            ctx.beginPath(); ctx.arc(mx(50), my(141.5), mr(0.9), 0, Math.PI * 2); ctx.fill();
+          } else {
+            ctx.beginPath(); ctx.arc(mx(45), my(4), mr(18), Math.PI * 0.5, Math.PI); ctx.stroke();
+            ctx.beginPath(); ctx.arc(mx(55), my(4), mr(18), 0, Math.PI * 0.5); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(mx(45), my(22)); ctx.lineTo(mx(55), my(22)); ctx.stroke();
+            ctx.beginPath(); ctx.arc(mx(45), my(156), mr(18), Math.PI, Math.PI * 1.5); ctx.stroke();
+            ctx.beginPath(); ctx.arc(mx(55), my(156), mr(18), Math.PI * 1.5, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(mx(45), my(138)); ctx.lineTo(mx(55), my(138)); ctx.stroke();
+          }
+        } else {
+          ctx.strokeRect(mx(4), my(6), mx(96) - mx(4), my(154) - my(6));
+          ctx.beginPath(); ctx.arc(mx(50), my(154), mr(15), Math.PI, Math.PI * 2); ctx.stroke();
+          if (!isFutsal) {
+            ctx.strokeRect(mx(20), my(6), mx(80) - mx(20), my(50) - my(6));
+            ctx.strokeRect(mx(35), my(6), mx(65) - mx(35), my(22) - my(6));
+          } else {
+            ctx.beginPath(); ctx.arc(mx(46), my(6), mr(24), Math.PI * 0.5, Math.PI); ctx.stroke();
+            ctx.beginPath(); ctx.arc(mx(54), my(6), mr(24), 0, Math.PI * 0.5); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(mx(46), my(38)); ctx.lineTo(mx(54), my(38)); ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawTokensOnCanvas(ctx, w, h, posMap, sport, playObj) {
+        const pw = w * 0.94;
+        const ratio = sport === 'futsal' ? 0.072 : 0.066;
+        const radius = Math.max(12, pw * ratio * 0.5);
+
+        if (playObj && playObj.showZones) {
+          for (let i = 1; i <= 2; i++) {
+            const zp = posMap['z' + i];
+            if (!zp) continue;
+            const zx = (zp.x / 100) * w - radius * 2.5;
+            const zy = (zp.y / 100) * h - radius * 1.8;
+            ctx.save();
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.24)';
+            ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([6, 4]);
+            ctx.fillRect(zx, zy, radius * 5, radius * 3.6);
+            ctx.strokeRect(zx, zy, radius * 5, radius * 3.6);
+            ctx.restore();
+          }
+        }
+
+        if (playObj && playObj.showCones) {
+          for (let i = 1; i <= 4; i++) {
+            const cp = posMap['c' + i];
+            if (!cp) continue;
+            const cx = (cp.x / 100) * w;
+            const cy = (cp.y / 100) * h;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - radius * 0.75);
+            ctx.lineTo(cx + radius * 0.7, cy + radius * 0.65);
+            ctx.lineTo(cx - radius * 0.7, cy + radius * 0.65);
+            ctx.closePath();
+            ctx.fillStyle = '#f97316';
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          }
+        }
+
+        const allIds = [];
+        for (let i = 1; i <= 11; i++) allIds.push('r' + i);
+        for (let i = 1; i <= 11; i++) allIds.push('b' + i);
+
+        for (const id of allIds) {
+          const p = posMap[id];
+          if (!p) continue;
+          const meta = getTokenMeta(id);
+          const cx = (p.x / 100) * w;
+          const cy = (p.y / 100) * h;
+          ctx.beginPath();
+          ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+          ctx.fillStyle = meta.color;
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = meta.color === '#f8fafc' ? '#0f172a' : '#ffffff';
+          ctx.stroke();
+
+          ctx.fillStyle = meta.color === '#f8fafc' || meta.color === '#eab308' ? '#0f172a' : '#ffffff';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          if (meta.role) {
+            ctx.font = `bold ${Math.round(radius * 0.5)}px Inter, sans-serif`;
+            ctx.fillText(meta.role, cx, cy - radius * 0.34);
+            ctx.font = `bold ${Math.round(radius * 0.78)}px Inter, sans-serif`;
+            ctx.fillText(meta.num, cx, cy + radius * 0.28);
+          } else {
+            ctx.font = `bold ${Math.round(radius * 0.9)}px Inter, sans-serif`;
+            ctx.fillText(meta.num, cx, cy + 0.5);
+          }
+          if (meta.name) {
+            ctx.font = 'bold 10px Inter, sans-serif';
+            const nw = ctx.measureText(meta.name).width + 8;
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+            ctx.fillRect(cx - nw / 2, cy + radius + 2, nw, 13);
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillText(meta.name, cx, cy + radius + 8.5);
+          }
+        }
+
+        const ball = posMap['ball'];
+        if (ball) {
+          const bx = (ball.x / 100) * w;
+          const by = (ball.y / 100) * h;
+          const br = radius * 0.78;
+          ctx.beginPath();
+          ctx.arc(bx, by, br, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#0f172a';
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(bx, by, br * 0.36, 0, Math.PI * 2);
+          ctx.fillStyle = '#0f172a';
+          ctx.fill();
+        }
+      }
+
+      async function exportPlayToVideo(play) {
+        const codec = getSupportedVideoMime();
+        if (!codec || typeof HTMLCanvasElement.prototype.captureStream !== 'function') {
+          showToast('Tu navegador no soporta exportación de video');
+          return;
+        }
+
+        activeExportCancelled = false;
+        exportedVideoBlob = null;
+        if (exportedVideoUrl) {
+          URL.revokeObjectURL(exportedVideoUrl);
+          exportedVideoUrl = null;
+        }
+
+        exportedPlayName = (play.name || 'jugada').replace(/[^a-zA-Z0-9_-]+/g, '_').toLowerCase();
+        exportVideoTitle.textContent = 'Video: ' + play.name;
+        exportProgressBox.classList.remove('hidden');
+        exportReadyBox.classList.add('hidden');
+        exportProgressBar.style.width = '0%';
+        exportStatusText.textContent = 'Generando video de la jugada...';
+        modalExportVideo.classList.remove('hidden');
+
+        const w = 540;
+        const h = 912;
+        const offCanvas = document.createElement('canvas');
+        offCanvas.width = w;
+        offCanvas.height = h;
+        const ctx = offCanvas.getContext('2d');
+
+        const crestRef = pitchCrestImg.classList.contains('hidden') ? null : pitchCrestImg;
+        const steps = play.steps && play.steps.length ? play.steps : [state.positions];
+
+        function drawFrameAtProgress(progress) {
+          const idxA = Math.min(steps.length - 1, Math.floor(progress));
+          const idxB = Math.min(steps.length - 1, idxA + 1);
+          const t = easeInOutQuad(progress - idxA);
+
+          const framePos = {};
+          const base = steps[0];
+          for (const id in base) {
+            const pA = steps[idxA][id] || base[id];
+            const pB = steps[idxB][id] || pA;
+            framePos[id] = {
+              x: pA.x + (pB.x - pA.x) * t,
+              y: pA.y + (pB.y - pA.y) * t
+            };
+          }
+
+          drawPitchOnCanvas(ctx, w, h, play.sport || 'futbol', play.view || 'full', crestRef);
+          drawTokensOnCanvas(ctx, w, h, framePos, play.sport || 'futbol', play);
+          const videoNote = (play.stepNotes && play.stepNotes[idxA]) ? play.stepNotes[idxA] : '';
+          if (videoNote) {
+            ctx.font = 'bold 13px Inter, sans-serif';
+            const nw = Math.min(w - 40, ctx.measureText(videoNote).width + 26);
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+            ctx.fillRect((w - nw) / 2, h * 0.85, nw, 26);
+            ctx.fillStyle = '#e0f2fe';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(videoNote, w / 2, h * 0.85 + 13);
+          }
+
+          ctx.font = 'bold 12px Inter, sans-serif';
+          const titleW = Math.min(w - 32, ctx.measureText(play.name).width + 24);
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+          ctx.fillRect(16, 16, titleW, 24);
+          ctx.fillStyle = '#f8fafc';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(play.name, 26, 28);
+        }
+
+        // Draw initial frame BEFORE captureStream (required by Firefox)
+        drawFrameAtProgress(0);
+
+        let stream = null;
+        let recorder = null;
+        let chosenCodec = codec;
+        try {
+          stream = offCanvas.captureStream(30);
+          const tryCandidates = [
+            { mime: 'video/mp4;codecs=avc1', ext: 'mp4' },
+            { mime: 'video/mp4', ext: 'mp4' },
+            { mime: 'video/webm;codecs=vp8', ext: 'webm' },
+            { mime: 'video/webm;codecs=vp9', ext: 'webm' },
+            { mime: 'video/webm', ext: 'webm' },
+            { mime: '', ext: 'webm' }
+          ];
+          for (const c of tryCandidates) {
+            if (c.mime && !MediaRecorder.isTypeSupported(c.mime)) continue;
+            try {
+              recorder = c.mime ? new MediaRecorder(stream, { mimeType: c.mime }) : new MediaRecorder(stream);
+              chosenCodec = c;
+              break;
+            } catch (e) {}
+          }
+          if (!recorder) throw new Error('No MediaRecorder codec available');
+        } catch (err) {
+          exportStatusText.textContent = 'Tu navegador o la vista previa bloqueó la grabación (' + (err && err.message ? err.message : 'sin códec') + ').';
+          exportProgressBar.style.width = '0%';
+          return;
+        }
+
+        const chunks = [];
+        recorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data);
+        };
+
+        const donePromise = new Promise((resolve) => {
+          let resolved = false;
+          const finish = () => {
+            if (resolved) return;
+            resolved = true;
+            const blobType = recorder.mimeType || chosenCodec.mime || 'video/webm';
+            resolve(new Blob(chunks, { type: blobType }));
+          };
+          recorder.onstop = finish;
+          recorder.onerror = finish;
+          setTimeout(finish, 12000);
+        });
+
+        const transitions = Math.max(1, steps.length - 1);
+        const transitionMs = 1300 / (state.playback.speed || 1);
+        const holdEndMs = 650;
+        const totalMs = steps.length > 1 ? transitions * transitionMs + holdEndMs : 1200;
+
+        try {
+          recorder.start(100);
+        } catch (err) {
+          exportStatusText.textContent = 'No se pudo iniciar la grabación en este navegador (' + (err && err.message ? err.message : 'error') + ').';
+          exportProgressBar.style.width = '0%';
+          return;
+        }
+
+        const startTime = performance.now();
+        const videoTrack = stream.getVideoTracks && stream.getVideoTracks()[0];
+
+        const timerId = setInterval(() => {
+          try {
+            if (activeExportCancelled) {
+              clearInterval(timerId);
+              if (recorder.state !== 'inactive') recorder.stop();
+              return;
+            }
+            const elapsed = performance.now() - startTime;
+            const pct = Math.min(100, Math.round((elapsed / totalMs) * 100));
+            exportProgressBar.style.width = pct + '%';
+
+            let progress = 0;
+            if (steps.length > 1) {
+              const animElapsed = Math.min(elapsed, transitions * transitionMs);
+              progress = animElapsed / transitionMs;
+            }
+            drawFrameAtProgress(progress);
+            if (videoTrack && typeof videoTrack.requestFrame === 'function') {
+              videoTrack.requestFrame();
+            }
+
+            if (elapsed >= totalMs) {
+              clearInterval(timerId);
+              if (recorder.state !== 'inactive') {
+                try { recorder.requestData(); } catch (e) {}
+                recorder.stop();
+              }
+            }
+          } catch (err) {
+            clearInterval(timerId);
+            activeExportCancelled = true;
+            try { if (recorder.state !== 'inactive') recorder.stop(); } catch (e) {}
+            exportStatusText.textContent = 'Error al generar el video: ' + (err && err.message ? err.message : 'desconocido');
+          }
+        }, 33);
+
+        const blob = await donePromise;
+        clearInterval(timerId);
+        if (activeExportCancelled) return;
+
+        if (!blob || blob.size === 0) {
+          exportStatusText.textContent = 'No se pudo capturar el video en esta vista previa. Probalo directamente en Chrome desde tu celular o PC.';
+          return;
+        }
+        exportedVideoBlob = blob;
+        exportedVideoExt = (blob.type && blob.type.includes('mp4')) ? 'mp4' : chosenCodec.ext;
+        exportedVideoUrl = URL.createObjectURL(blob);
+        exportVideoPreview.src = exportedVideoUrl;
+
+        exportProgressBox.classList.add('hidden');
+        exportReadyBox.classList.remove('hidden');
+        exportFormatNote.textContent = `Formato: .${exportedVideoExt.toUpperCase()} · Tocá "Compartir / WhatsApp" en tu celular o descargalo.`;
+      }
+
+      btnExportPlayback.addEventListener('click', () => {
+        if (state.playback.active && state.playback.play) {
+          exportPlayToVideo(state.playback.play);
+        }
+      });
+
+      btnCloseExportVideo.addEventListener('click', () => {
+        activeExportCancelled = true;
+        modalExportVideo.classList.add('hidden');
+        exportVideoPreview.pause();
+      });
+
+      btnDownloadVideo.addEventListener('click', () => {
+        if (!exportedVideoUrl) return;
+        const a = document.createElement('a');
+        a.href = exportedVideoUrl;
+        a.download = `${exportedPlayName}.${exportedVideoExt}`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        showToast('Descargando video...');
+      });
+
+      btnShareWhatsapp.addEventListener('click', async () => {
+        if (!exportedVideoBlob) return;
+        const fileName = `${exportedPlayName}.${exportedVideoExt}`;
+        try {
+          const file = new File([exportedVideoBlob], fileName, { type: exportedVideoBlob.type || 'video/mp4' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              files: [file],
+              title: 'Pizarra Táctica',
+              text: 'Mirá esta jugada armada en Pizarra Táctica'
+            });
+            return;
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+        showToast('Usá "Descargar" y adjuntá el video en WhatsApp');
+      });
+
+      // 1. Editable Token Metadata (Number, Role, Name, Color)
+      const META_KEY = 'pizarra_tactica_fichas_v1';
+      function getDefaultMeta(id) {
+        const isRed = id.startsWith('r');
+        return {
+          num: id.slice(1),
+          role: '',
+          name: '',
+          color: isRed ? '#dc2626' : '#2563eb'
+        };
+      }
+
+      function getTokenMeta(id) {
+        return state.tokenMeta[id] || getDefaultMeta(id);
+      }
+
+      function loadTokenMeta() {
+        try {
+          const raw = localStorage.getItem(META_KEY);
+          if (raw) state.tokenMeta = JSON.parse(raw) || {};
+        } catch (e) {}
+      }
+
+      function saveTokenMeta() {
+        try { localStorage.setItem(META_KEY, JSON.stringify(state.tokenMeta)); } catch (e) {}
+      }
+
+      function applyTokenAppearance(id) {
+        const el = tokenElements[id];
+        if (!el || (!id.startsWith('r') && !id.startsWith('b'))) return;
+        const meta = getTokenMeta(id);
+        el.style.background = meta.color;
+        const isLight = meta.color === '#f8fafc' || meta.color === '#eab308';
+        el.style.color = isLight ? '#0f172a' : '#ffffff';
+        el.style.borderColor = meta.color === '#f8fafc' ? '#0f172a' : 'rgba(255,255,255,0.92)';
+
+        let inner = '<div class="token-label-stack">';
+        if (meta.role) inner += `<span class="token-role">${meta.role}</span>`;
+        inner += `<span class="token-num">${meta.num}</span></div>`;
+        if (meta.name) {
+          const safeName = meta.name.replace(/[<>&"]/g, '');
+          inner += `<span class="token-name-tag">${safeName}</span>`;
+        }
+        el.innerHTML = inner;
+      }
+
+      function applyAllTokenAppearances() {
+        for (let i = 1; i <= 11; i++) {
+          applyTokenAppearance('r' + i);
+          applyTokenAppearance('b' + i);
+        }
+      }
+
+      const modalEditToken = document.getElementById('modal-edit-token');
+      const inputTokenNum = document.getElementById('input-token-num');
+      const inputTokenRole = document.getElementById('input-token-role');
+      const inputTokenName = document.getElementById('input-token-name');
+      const chkApplyTeamColor = document.getElementById('chk-apply-team-color');
+
+      function openEditTokenModal(id) {
+        state.editingTokenId = id;
+        const meta = getTokenMeta(id);
+        inputTokenNum.value = meta.num;
+        inputTokenRole.value = meta.role;
+        inputTokenName.value = meta.name;
+        state.selectedColor = meta.color;
+        chkApplyTeamColor.checked = false;
+        document.querySelectorAll('.color-swatch').forEach((sw) => {
+          sw.style.outline = sw.dataset.color === state.selectedColor ? '2px solid #38bdf8' : 'none';
+          sw.style.outlineOffset = '2px';
+        });
+        modalEditToken.classList.remove('hidden');
+      }
+
+      document.getElementById('btn-close-edit-token').addEventListener('click', () => {
+        modalEditToken.classList.add('hidden');
+      });
+
+      document.querySelectorAll('.role-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          inputTokenRole.value = chip.dataset.roleChip;
+        });
+      });
+
+      document.querySelectorAll('.color-swatch').forEach((sw) => {
+        sw.addEventListener('click', () => {
+          state.selectedColor = sw.dataset.color;
+          document.querySelectorAll('.color-swatch').forEach((s) => {
+            s.style.outline = s === sw ? '2px solid #38bdf8' : 'none';
+            s.style.outlineOffset = '2px';
+          });
+        });
+      });
+
+      document.getElementById('btn-reset-token-meta').addEventListener('click', () => {
+        if (!state.editingTokenId) return;
+        delete state.tokenMeta[state.editingTokenId];
+        saveTokenMeta();
+        applyTokenAppearance(state.editingTokenId);
+        modalEditToken.classList.add('hidden');
+        showToast('Ficha restaurada');
+      });
+
+      document.getElementById('btn-save-token-meta').addEventListener('click', () => {
+        const id = state.editingTokenId;
+        if (!id) return;
+        const def = getDefaultMeta(id);
+        state.tokenMeta[id] = {
+          num: inputTokenNum.value.trim() || def.num,
+          role: inputTokenRole.value.trim().toUpperCase(),
+          name: inputTokenName.value.trim(),
+          color: state.selectedColor
+        };
+        if (chkApplyTeamColor.checked) {
+          const prefix = id.startsWith('r') ? 'r' : 'b';
+          for (let i = 1; i <= 11; i++) {
+            const tid = prefix + i;
+            const cur = getTokenMeta(tid);
+            state.tokenMeta[tid] = { ...cur, color: state.selectedColor };
+          }
+          applyAllTokenAppearances();
+        } else {
+          applyTokenAppearance(id);
+        }
+        saveTokenMeta();
+        modalEditToken.classList.add('hidden');
+        showToast('Ficha actualizada');
+      });
+
+      // 2. Quick Formations (1-tap presets)
+      const modalFormations = document.getElementById('modal-formations');
+      const formationsList = document.getElementById('formations-list');
+      const formationsSubtitle = document.getElementById('formations-subtitle');
+
+      const FORMATIONS = {
+        futsal: [
+          {
+            name: '1-3-1 (Rombo)',
+            apply: (pos, isHalf) => {
+              const r = [[50,15],[50,27],[24,38],[76,38],[50,47]];
+              const b = [[50,85],[50,73],[24,62],[76,62],[50,53]];
+              if (isHalf) {
+                r.forEach((p, idx) => pos['r'+(idx+1)] = { x: p[0], y: 12 + idx*8 });
+                b.forEach((p, idx) => pos['b'+(idx+1)] = { x: p[0], y: 86 - idx*8 });
+              } else {
+                r.forEach((p, idx) => pos['r'+(idx+1)] = { x: p[0], y: p[1] });
+                b.forEach((p, idx) => pos['b'+(idx+1)] = { x: p[0], y: p[1] });
+              }
+              pos.ball = { x: 50, y: 50 };
+            }
+          },
+          {
+            name: '1-2-2 (Cuadrado)',
+            apply: (pos, isHalf) => {
+              const r = [[50,15],[30,29],[70,29],[28,44],[72,44]];
+              const b = [[50,85],[30,71],[70,71],[28,56],[72,56]];
+              r.forEach((p, idx) => pos['r'+(idx+1)] = { x: p[0], y: isHalf ? 15 + Math.floor((idx+1)/2)*15 : p[1] });
+              b.forEach((p, idx) => pos['b'+(idx+1)] = { x: p[0], y: isHalf ? 85 - Math.floor((idx+1)/2)*15 : p[1] });
+              pos.ball = { x: 50, y: 50 };
+            }
+          },
+          {
+            name: '1-4-0 (Línea)',
+            apply: (pos, isHalf) => {
+              const r = [[50,15],[18,38],[39,35],[61,35],[82,38]];
+              const b = [[50,85],[18,62],[39,65],[61,65],[82,62]];
+              r.forEach((p, idx) => pos['r'+(idx+1)] = { x: p[0], y: isHalf ? (idx===0?16:36) : p[1] });
+              b.forEach((p, idx) => pos['b'+(idx+1)] = { x: p[0], y: isHalf ? (idx===0?84:60) : p[1] });
+              pos.ball = { x: 50, y: 50 };
+            }
+          }
+        ],
+        futbol: [
+          {
+            name: '4-3-3',
+            apply: (pos) => {
+              const r = [[50,14],[18,26],[38,24],[62,24],[82,26],[30,36],[50,34],[70,36],[20,45],[50,46],[80,45]];
+              const b = [[50,86],[18,74],[38,76],[62,76],[82,74],[30,64],[50,66],[70,64],[20,55],[50,54],[80,55]];
+              r.forEach((p, idx) => pos['r'+(idx+1)] = { x: p[0], y: p[1] });
+              b.forEach((p, idx) => pos['b'+(idx+1)] = { x: p[0], y: p[1] });
+              pos.ball = { x: 50, y: 50 };
+            }
+          },
+          {
+            name: '4-4-2',
+            apply: (pos) => {
+              const r = [[50,14],[18,25],[38,24],[62,24],[82,25],[18,36],[38,35],[62,35],[82,36],[38,46],[62,46]];
+              const b = [[50,86],[18,75],[38,76],[62,76],[82,75],[18,64],[38,65],[62,65],[82,64],[38,54],[62,54]];
+              r.forEach((p, idx) => pos['r'+(idx+1)] = { x: p[0], y: p[1] });
+              b.forEach((p, idx) => pos['b'+(idx+1)] = { x: p[0], y: p[1] });
+              pos.ball = { x: 50, y: 50 };
+            }
+          },
+          {
+            name: '3-5-2',
+            apply: (pos) => {
+              const r = [[50,14],[28,25],[50,24],[72,25],[15,36],[35,35],[50,38],[65,35],[85,36],[38,46],[62,46]];
+              const b = [[50,86],[28,75],[50,76],[72,75],[15,64],[35,65],[50,62],[65,65],[85,64],[38,54],[62,54]];
+              r.forEach((p, idx) => pos['r'+(idx+1)] = { x: p[0], y: p[1] });
+              b.forEach((p, idx) => pos['b'+(idx+1)] = { x: p[0], y: p[1] });
+              pos.ball = { x: 50, y: 50 };
+            }
+          }
+        ]
+      };
+
+      document.getElementById('btn-formations').addEventListener('click', () => {
+        if (state.playback.active) return;
+        const list = FORMATIONS[state.sport] || FORMATIONS.futbol;
+        formationsSubtitle.textContent = (state.sport === 'futsal' ? 'Futsal' : 'Fútbol') + ' · Acomoda ambos equipos en 1 toque';
+        formationsList.innerHTML = '';
+        list.forEach((f) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'py-2.5 px-3 rounded-xl bg-slate-950 hover:bg-violet-600/30 border border-slate-700 text-xs font-bold text-white transition-colors';
+          btn.textContent = f.name;
+          btn.addEventListener('click', () => {
+            state.positions = getInitialPositions();
+            f.apply(state.positions, state.view === 'half');
+            applyPositionsToDOM(state.positions);
+            modalFormations.classList.add('hidden');
+            showToast('Formación ' + f.name + ' aplicada');
+          });
+          formationsList.appendChild(btn);
+        });
+        modalFormations.classList.remove('hidden');
+      });
+
+      document.getElementById('btn-close-formations').addEventListener('click', () => {
+        modalFormations.classList.add('hidden');
+      });
+
+      // 3. Training Elements (Cones & Zones)
+      const modalTraining = document.getElementById('modal-training');
+      const btnToggleCones = document.getElementById('btn-toggle-cones');
+      const btnToggleZones = document.getElementById('btn-toggle-zones');
+
+      function applyTrainingVisibility() {
+        for (let i = 1; i <= 4; i++) {
+          if (tokenElements['c' + i]) tokenElements['c' + i].classList.toggle('hidden', !state.showCones);
+        }
+        for (let i = 1; i <= 2; i++) {
+          if (tokenElements['z' + i]) tokenElements['z' + i].classList.toggle('hidden', !state.showZones);
+        }
+        btnToggleCones.textContent = state.showCones ? 'Ocultar' : 'Mostrar';
+        btnToggleCones.className = 'px-3 py-1 rounded-lg text-xs font-bold ' + (state.showCones ? 'bg-orange-600 text-white' : 'bg-slate-800 text-slate-300');
+        btnToggleZones.textContent = state.showZones ? 'Ocultar' : 'Mostrar';
+        btnToggleZones.className = 'px-3 py-1 rounded-lg text-xs font-bold ' + (state.showZones ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300');
+      }
+
+      document.getElementById('btn-training').addEventListener('click', () => {
+        if (state.playback.active) return;
+        applyTrainingVisibility();
+        modalTraining.classList.remove('hidden');
+      });
+
+      document.getElementById('btn-close-training').addEventListener('click', () => {
+        modalTraining.classList.add('hidden');
+      });
+
+      btnToggleCones.addEventListener('click', () => {
+        state.showCones = !state.showCones;
+        applyTrainingVisibility();
+      });
+
+      btnToggleZones.addEventListener('click', () => {
+        state.showZones = !state.showZones;
+        applyTrainingVisibility();
+      });
+
+      // 4. Export & Import Editable JSON Plays
+      async function exportPlayAsJson(play) {
+        const jsonStr = JSON.stringify(play, null, 2);
+        const safeName = (play.name || 'jugada').replace(/[^a-zA-Z0-9_-]+/g, '_').toLowerCase() + '.json';
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        try {
+          const file = new File([blob], safeName, { type: 'application/json' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: play.name });
+            return;
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = safeName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Jugada .json descargada');
+      }
+
+      const inputImportJson = document.getElementById('input-import-json');
+      document.getElementById('btn-import-json').addEventListener('click', () => {
+        inputImportJson.click();
+      });
+
+      inputImportJson.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            if (!parsed || !parsed.name || !Array.isArray(parsed.steps) || !parsed.steps.length) {
+              showToast('Archivo .json inválido');
+              return;
+            }
+            parsed.id = 'play-' + Date.now();
+            state.savedPlays.unshift(parsed);
+            persistSavedPlays();
+            renderPlaysList();
+            showToast('Jugada "' + parsed.name + '" importada');
+          } catch (err) {
+            showToast('No se pudo leer el archivo .json');
+          }
+        };
+        reader.readAsText(file);
+        inputImportJson.value = '';
+      });
+
+      // Initialize app
+      loadSavedPlays();
+      loadTokenMeta();
+      loadCrest();
+      layoutBoardStage();
+      renderPitch();
+      initTokensDOM();
+      updateEditorUI();
+    })();
+  </script>
+</body>
+</html>
