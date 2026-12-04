@@ -464,16 +464,15 @@
   </div>
 
   <!-- Modal: Export Video -->
-  <div id="modal-export-video" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-2xl p-4 shadow-2xl">
-      <div class="flex items-center justify-between mb-2">
-        <h2 id="export-video-title" class="text-base font-bold text-white truncate">Exportar jugada</h2>
-        <button id="btn-close-export-video" type="button" class="p-1 rounded-lg bg-slate-800 text-slate-300">
+  <div id="modal-export-video" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="w-full max-w-[calc(100vw-1.5rem)] sm:max-w-sm bg-slate-900 border border-slate-700 rounded-2xl p-3.5 shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between gap-2 mb-2 min-w-0">
+        <h2 id="export-video-title" class="text-sm font-bold text-white truncate min-w-0 flex-1">Exportar jugada</h2>
+        <button id="btn-close-export-video" type="button" class="p-1 rounded-lg bg-slate-800 text-slate-300 shrink-0">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
             <path d="M18 6 6 18M6 6l12 12" />
           </svg>
         </button>
-        </div>
       </div>
 
       <div id="export-progress-box" class="py-4">
@@ -483,18 +482,20 @@
         </div>
       </div>
 
-      <div id="export-ready-box" class="hidden space-y-3">
-        <video id="export-video-preview" controls playsinline muted loop preload="auto" class="w-full max-h-64 rounded-xl bg-black border border-slate-800"></video>
-        <p id="export-format-note" class="text-[11px] text-slate-400"></p>
+      <div id="export-ready-box" class="hidden space-y-2.5">
+        <div class="w-full flex justify-center bg-black rounded-xl border border-slate-800 overflow-hidden">
+          <video id="export-video-preview" controls playsinline muted loop preload="auto" class="w-full max-w-full max-h-56 object-contain"></video>
+        </div>
+        <p id="export-format-note" class="text-[11px] text-slate-400 break-words"></p>
         <div class="flex items-center gap-2">
-          <button id="btn-share-whatsapp" type="button" class="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <button id="btn-share-whatsapp" type="button" class="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
               <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
               <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
             </svg>
-            <span>Compartir / WhatsApp</span>
+            <span>Compartir</span>
           </button>
-          <button id="btn-download-video" type="button" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white transition-colors">
+          <button id="btn-download-video" type="button" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white transition-colors shrink-0">
             Descargar
           </button>
         </div>
@@ -2157,21 +2158,21 @@
 
       btnShareWhatsapp.addEventListener('click', async () => {
         if (!exportedVideoBlob) return;
+        const cleanMime = exportedVideoExt === 'mp4' ? 'video/mp4' : 'video/webm';
         const fileName = `${exportedPlayName}.${exportedVideoExt}`;
+        const cleanBlob = new Blob([exportedVideoBlob], { type: cleanMime });
         try {
-          const file = new File([exportedVideoBlob], fileName, { type: exportedVideoBlob.type || 'video/mp4' });
-          if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            await navigator.share({
-              files: [file],
-              title: 'Pizarra Táctica',
-              text: 'Mirá esta jugada armada en Pizarra Táctica'
-            });
-            return;
+          const file = new File([cleanBlob], fileName, { type: cleanMime });
+          if (typeof navigator.share === 'function') {
+            if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+              await navigator.share({ files: [file] });
+              return;
+            }
           }
         } catch (err) {
           if (err && err.name === 'AbortError') return;
         }
-        showToast('Usá "Descargar" y adjuntá el video en WhatsApp');
+        showToast('Este navegador no permite compartir el archivo directo; usá "Descargar" y envialo por WhatsApp');
       });
 
       // 1. Editable Token Metadata (Number, Role, Name, Color)
